@@ -1,0 +1,11 @@
+{
+  "zooms": [11, 13, 15],
+  "viewport": { "width": 1200, "height": 800 },
+  "views": [
+    { "id": "triglav", "name": "Triglav", "center": [13.8367, 46.3783] },
+    { "id": "velika-planina", "name": "Velika planina", "center": [14.6650, 46.2980] },
+    { "id": "pohorje", "name": "Pohorje (Rogla)", "center": [15.3311, 46.4536] },
+    { "id": "sneznik", "name": "Snežnik", "center": [14.4446, 45.5886] },
+    { "id": "kras-rob", "name": "Kraški rob (Črni Kal)", "center": [13.8800, 45.5530] }
+  ]
+}

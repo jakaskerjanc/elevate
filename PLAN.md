@@ -1,6 +1,6 @@
 # Static hiking map + route planner: implementation plan
 
-Status: **M0 done** (2026-12-06); see "M0 results" under §3. Plan date: 2026-12-06.
+Status: **M0 and M1 done** (2026-12-06); see "M0 results" and "M1 results" under §3. Plan date: 2026-12-06.
 Region is a **parameter** (`REGION`, `BBOX`). The examples assume **Slovenia** (`BBOX=13.37,45.42,16.61,46.88`).
 Legend for facts: **[V]** = verified by me today (curl/fetch, output checked). **[S]** = taken from a cited source but not tested. **[A]** = assumption or estimate.
 
@@ -101,6 +101,22 @@ Data flow at run time: MapLibre requests byte ranges from `map.pmtiles` and `dem
 - Generate the style from small TS/JSON modules (one file per layer group) → `style.json`, so the colour palette lives in one place.
 - Self-host glyphs (Noto Sans Regular/Bold/Italic, ranges 0–511 at minimum for č/š/ž) and sprites.
 - **Accept:** no request leaves the origin except DEM and routing. Labels show `name` (Slovenian) with Latin-Extended characters correct. Lighthouse shows no 404s. Style passes `npx @maplibre/maplibre-gl-style-spec gl-style-validate style.json` (the package ships the validator [A: check bin name]).
+
+**M1 results (2026-12-06) [V]:**
+- **Written from scratch instead of forking OSM Liberty.** `style/src/` holds `palette.ts` (every colour and font), `base.ts`, `water.ts`, `transport.ts`, `buildings.ts`, `boundaries.ts` and `labels.ts`. `style/build-style.ts` assembles them (Node 26 runs the TypeScript directly), validates with `validateStyleMin` and writes `web/public/style.json`. That gives 70 layers.
+- **Labels:** the local name, plus a smaller italic `name:en` line when it differs (`process.lua`: `additional_languages = { "en" }`). Peaks and saddles add `ele`. Label priority, highest first: settlements, huts and shelters, peaks, other POIs, localities and hamlets. Peaks show only with their label (no bare triangles), and unnamed peaks appear from z13.
+- **Trails earlier:** `process.lua` writes `highway=track|path|bridleway` from z12 (stock: track z13, path z14). Town footways and cycleways stay at z14. The archive grew from 261 to **265 MB**.
+- **Self-hosted assets:** glyphs come from Noto Sans TTFs (`scripts/get-fonts.sh`, OFL) via `build_pbf_glyphs`, all 256 ranges, ~2.3 MB per font. The font stacks are named after the files: `NotoSans-Regular`, `NotoSans-Bold`, `NotoSans-Italic`. Sprites are 20 CC0 Maki icons in `style/icons/`, built by `spreet --sdf`, so the style tints them per kind. Generated assets are gitignored; `make assets` rebuilds them and `make dev` depends on it.
+- **Comparison tool:** `make compare` renders the 5 test views × z11/13/15 at 1200×800 (`web/scripts/views.json`) into `data/compare/ours/` and writes a side-by-side sheet against `data/ref/<view>-z<zoom>.png`. It fails on page errors, HTTP errors, failed requests and off-origin requests.
+- **Acceptance:**
+  - `make compare` reports no errors, no 404s and no off-origin requests (DEM and routing don't exist yet).
+  - `gl-style-validate` passes (the bin name is `gl-style-validate`, from `@maplibre/maplibre-gl-style-spec` 27.1).
+  - č/š/ž render in every view.
+- **Known issue:** MapLibre 6.21 reports `Failed to fetch` for z15 tile `15/17718/11619` (and sometimes `15/17720/11619`) at the Velika planina view. It happens on every run, in both dev and `vite preview`, and the area still renders. Chromium logs no failed request, which fits MapLibre's worker handing the `pmtiles://` URL to plain `fetch()` (`makeRequest`, worker branch). `make compare` reports it as a warning. Revisit when upgrading MapLibre or pmtiles.
+- **Not done yet:**
+  - The Elevate reference screenshots, which need the user (Locus + OAM Slovenia + Elevate, saved to `data/ref/`).
+  - Rock, scree and glacier patterns.
+  - Path styling by difficulty (M3).
 
 ### M2: hillshade + contours (≈1 day)
 - `raster-dem` source, `encoding: "terrarium"`, `tileSize: 512`. In dev use `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp` (z ≤ 17 over SI); in prod use `pmtiles://dem.pmtiles`.
@@ -215,7 +231,7 @@ curl -s -r 0-126 -o /dev/null -w '%{http_code}\n' http://localhost:5173/tiles/ma
 ```
 
 **Size estimates for Slovenia** ([A] unless noted; re-measure in M0):
-- `map.pmtiles` z0–14: **measured 261 MB (249 MiB) with stock OMT [V M0]** (estimate was 300–600 MB). The SI building and address imports dominate. Dropping `housenumber` and z13 buildings should give about 200–400 MB. Hiking additions add <5 %.
+- `map.pmtiles` z0–14: **measured 261 MB (249 MiB) with stock OMT [V M0]; 265 MB with trails from z12 and `name:en` [V M1]** (estimate was 300–600 MB). The SI building and address imports dominate. Dropping `housenumber` and z13 buildings should give about 200–400 MB. Hiking additions add <5 %.
 - DEM: z0–12 about **60–120 MB**. z13 adds about 0.4 GB, z14 about 1.5–2 GB. The basis is one z12 Mapterhorn tile = 131 KB [V], and 512 px tiles over the bbox. **Recommendation: z≤13** (overzoom is fine for hillshade; maplibre-contour at z13 gives clean 10–20 m contours), or z≤12 for the PWA download.
 - Contours: 0 bytes (client-generated).
 - Build: tilemaker on SI needs a few minutes and a few GB of RAM [A]. Use `--store /tmp/...` if RAM is low.

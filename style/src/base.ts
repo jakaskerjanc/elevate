@@ -1,0 +1,150 @@
+// Ground: background, landcover, landuse, protected areas.
+import { palette as c } from "./palette.ts";
+import { SOURCE, classIn, zoomLinear, type Layer } from "./util.ts";
+
+export const base: Layer[] = [
+  { id: "background", type: "background", paint: { "background-color": c.land } },
+
+  {
+    id: "landcover-farmland",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("farmland"),
+    paint: {
+      "fill-color": ["match", ["get", "subclass"], ["orchard", "vineyard", "plant_nursery"], c.orchard, c.farmland],
+    },
+  },
+  {
+    id: "landcover-grass",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("grass"),
+    paint: {
+      "fill-color": ["match", ["get", "subclass"], ["scrub", "heath", "shrubbery"], c.scrub, c.grass],
+    },
+  },
+  {
+    id: "landcover-wood",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("wood"),
+    paint: { "fill-color": c.wood, "fill-antialias": false },
+  },
+  {
+    id: "landcover-wetland",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("wetland"),
+    paint: { "fill-color": c.wetland },
+  },
+  {
+    id: "landcover-sand",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("sand"),
+    paint: { "fill-color": c.sand },
+  },
+  {
+    id: "landcover-rock",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("rock"),
+    paint: { "fill-color": ["match", ["get", "subclass"], "scree", c.scree, c.rock] },
+  },
+  {
+    id: "landcover-ice",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("ice"),
+    paint: { "fill-color": c.ice },
+  },
+  {
+    id: "landcover-ice-outline",
+    type: "line",
+    source: SOURCE,
+    "source-layer": "landcover",
+    filter: classIn("ice"),
+    minzoom: 10,
+    paint: { "line-color": c.iceLine, "line-width": 1, "line-dasharray": [3, 2] },
+  },
+
+  {
+    id: "landuse-residential",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landuse",
+    filter: classIn("residential", "suburb", "quarter", "neighbourhood"),
+    paint: { "fill-color": c.residential, "fill-opacity": zoomLinear([[8, 0.6], [12, 1]]) },
+  },
+  {
+    id: "landuse-industrial",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landuse",
+    filter: classIn("industrial", "commercial", "retail", "garages", "railway"),
+    paint: { "fill-color": c.industrial },
+  },
+  {
+    id: "landuse-cemetery",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landuse",
+    filter: classIn("cemetery", "grave_yard"),
+    paint: { "fill-color": c.cemetery },
+  },
+  {
+    id: "landuse-quarry",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landuse",
+    filter: classIn("quarry"),
+    paint: { "fill-color": c.quarry },
+  },
+  {
+    id: "landuse-military",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landuse",
+    filter: classIn("military"),
+    paint: { "fill-color": c.military },
+  },
+  {
+    id: "landuse-pitch",
+    type: "fill",
+    source: SOURCE,
+    "source-layer": "landuse",
+    filter: classIn("pitch", "stadium", "track", "playground"),
+    minzoom: 13,
+    paint: { "fill-color": c.pitch },
+  },
+
+  // Protected areas: a soft inner band, like a highlighter along the border.
+  {
+    id: "park-band",
+    type: "line",
+    source: SOURCE,
+    "source-layer": "park",
+    minzoom: 8,
+    paint: {
+      "line-color": c.park,
+      "line-opacity": 0.12,
+      "line-width": zoomLinear([[8, 2], [12, 5], [15, 8]]),
+      "line-offset": zoomLinear([[8, 1], [12, 3], [15, 5]]),
+    },
+  },
+  {
+    id: "park-outline",
+    type: "line",
+    source: SOURCE,
+    "source-layer": "park",
+    minzoom: 8,
+    paint: { "line-color": c.park, "line-opacity": 0.7, "line-width": 1, "line-dasharray": [4, 2] },
+  },
+];

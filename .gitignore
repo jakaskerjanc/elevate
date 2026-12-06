@@ -4,3 +4,9 @@ data/
 # web
 web/node_modules/
 web/dist/
+
+# generated style assets (make assets)
+web/public/style.json
+web/public/glyphs/
+web/public/sprites/
+style/node_modules/

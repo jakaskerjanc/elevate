@@ -18,7 +18,7 @@ preferred_language_attribute = "name:latin"
 -- If OSM's name tag differs, then write it into this attribute (usually "name_int"):
 default_language_attribute = "name_int"
 -- Also write these languages if they differ - for example, { "de", "fr" }
-additional_languages = { }
+additional_languages = { "en" }
 --------
 
 -- way_function only reads tags (and IsClosed/NextRelation) and calls tilemaker's functions: tilemaker may replay it
@@ -304,7 +304,9 @@ z11RoadValues = Set { "tertiary", "tertiary_link", "busway", "bus_guideway" }
 -- On zoom 12, various road classes are merged into "minor"
 z12MinorRoadValues = Set { "unclassified", "residential", "road", "living_street" }
 z12OtherRoadValues = Set { "raceway" }
-z13RoadValues     = Set { "track", "service" }
+z13RoadValues     = Set { "service" }
+-- potka: tracks and trails from z12, so a hiking map shows them two zooms earlier than stock OMT
+potkaZ12PathValues = Set { "track", "path", "bridleway" }
 manMadeRoadValues = Set { "pier", "bridge" }
 pathValues      = Set { "footway", "cycleway", "bridleway", "path", "steps", "pedestrian", "platform" }
 linkValues      = Set { "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" }
@@ -587,6 +589,7 @@ function way_function()
 		elseif z12MinorRoadValues[h] then minzoom = 12
 		elseif z12OtherRoadValues[h] then minzoom = 12
 		elseif z13RoadValues[h]      then minzoom = 13
+		elseif potkaZ12PathValues[h] then minzoom = 12  -- potka: hiking trails from z12 (stock: 14)
 		elseif pathValues[h]         then minzoom = 14
 		end
 		

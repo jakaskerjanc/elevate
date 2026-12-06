@@ -12,20 +12,24 @@ maplibregl.setWorkerUrl(workerUrl);
 const protocol = new Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
 
-// The style names the archive relative to the page ("pmtiles://tiles/map.pmtiles").
-// Resolve it to an absolute URL so tile URLs derived from it are absolute too.
-function resolvePmtilesUrls(style: StyleSpecification): StyleSpecification {
+// The style names its archive, sprite and glyphs relative to the page
+// ("pmtiles://tiles/map.pmtiles", "sprites/sprite", "glyphs/{fontstack}/{range}.pbf").
+// Make them absolute. Plain concatenation keeps the {fontstack}/{range} tokens unescaped.
+function resolveRelativeUrls(style: StyleSpecification): StyleSpecification {
+  const dir = new URL(".", document.baseURI).href;
+  const absolute = (url: string) => (/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : dir + url);
   for (const source of Object.values(style.sources)) {
     const vector = source as VectorSourceSpecification;
     if (vector.url?.startsWith("pmtiles://")) {
-      const path = vector.url.slice("pmtiles://".length);
-      vector.url = `pmtiles://${new URL(path, document.baseURI).href}`;
+      vector.url = `pmtiles://${absolute(vector.url.slice("pmtiles://".length))}`;
     }
   }
+  if (typeof style.sprite === "string") style.sprite = absolute(style.sprite);
+  if (style.glyphs) style.glyphs = absolute(style.glyphs);
   return style;
 }
 
-const style = resolvePmtilesUrls(await (await fetch("style.json")).json());
+const style = resolveRelativeUrls(await (await fetch("style.json")).json());
 
 const map = new maplibregl.Map({
   container: "map",
@@ -33,6 +37,18 @@ const map = new maplibregl.Map({
   center: [14.5, 46.15],
   zoom: 8,
   hash: true,
+  attributionControl: {
+    customAttribution:
+      'Style inspired by <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a>',
+  },
 });
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+
+// The comparison script (web/scripts/compare.ts) drives the map through this handle.
+declare global {
+  interface Window {
+    potkaMap?: maplibregl.Map;
+  }
+}
+window.potkaMap = map;
