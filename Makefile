@@ -8,17 +8,19 @@ TILEMAKER_IMAGE ?= ghcr.io/systemed/tilemaker:master
 PBF  := data/$(REGION).osm.pbf
 SHP  := data/shp/coastline/water_polygons.shp
 MAP  := data/out/map.pmtiles
+CONTOUR_SHP := data/dem/contours-10.shp
+CONTOURS    := data/out/contours.pmtiles
 
 PUBLIC  := web/public
-FONTS   := $(addprefix data/fonts/NotoSans-,Regular.ttf Bold.ttf Italic.ttf)
+FONTS   := $(addprefix data/fonts/,LiberationSans-Regular.ttf LiberationSans-Bold.ttf LiberationSans-Italic.ttf LiberationSans-BoldItalic.ttf LiberationSerif-Italic.ttf LiberationSerif-BoldItalic.ttf)
 GLYPHS  := $(PUBLIC)/glyphs/.built
-ICONS   := $(wildcard style/icons/*.svg)
+SPRITE_SRC := data/sprite-src
 SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 
-.PHONY: all pbf shp tiles show install web-install style-install assets glyphs sprites style dev compare clean-tiles
+.PHONY: all pbf shp tiles contours show install web-install style-install assets glyphs sprites style dev compare ref-server ref clean-tiles
 
-all: tiles assets
+all: tiles contours assets
 
 pbf: $(PBF)
 $(PBF):
@@ -41,6 +43,20 @@ $(MAP): $(PBF) $(SHP) tiles/config.json tiles/process.lua
 		--bbox $(BBOX) --store /work/data/tmp
 	rm -rf data/tmp
 
+# Contour lines from the Mapterhorn terrain tiles (ARSO lidar in Slovenia), as their own archive (the DEM does not change with OSM).
+# tilemaker needs an OSM input; contours.lua ignores every OSM object.
+$(CONTOUR_SHP):
+	scripts/build-contours.sh
+
+contours: $(CONTOURS)
+$(CONTOURS): $(PBF) $(CONTOUR_SHP) tiles/contours.json tiles/contours.lua
+	mkdir -p data/out data/tmp
+	docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR):/work" -w /work $(TILEMAKER_IMAGE) \
+		--input /work/$(PBF) --output /work/$@ \
+		--config /work/tiles/contours.json --process /work/tiles/contours.lua \
+		--bbox $(BBOX) --store /work/data/tmp
+	rm -rf data/tmp
+
 show: $(MAP)
 	pmtiles show $(MAP)
 
@@ -50,22 +66,23 @@ assets: glyphs sprites style
 $(FONTS):
 	scripts/get-fonts.sh
 
-# Font stacks are named after the TTF file names: NotoSans-Regular, NotoSans-Bold, NotoSans-Italic.
+# Font stacks are named after the TTF file names: LiberationSans-Regular, LiberationSans-Bold, ...
 glyphs: $(GLYPHS)
 $(GLYPHS): $(FONTS)
 	mkdir -p $(PUBLIC)/glyphs
 	build_pbf_glyphs data/fonts $(PUBLIC)/glyphs
 	touch $@
 
+# The style build also writes the sprite's source SVGs (the Elevate images its layers use).
 sprites: $(SPRITES)
-$(SPRITES) &: $(ICONS)
+$(SPRITES) &: $(STYLE)
 	mkdir -p $(PUBLIC)/sprites
-	spreet --sdf --minify-index-file style/icons $(PUBLIC)/sprites/sprite
-	spreet --sdf --minify-index-file --retina style/icons $(PUBLIC)/sprites/sprite@2x
+	spreet --minify-index-file $(SPRITE_SRC) $(PUBLIC)/sprites/sprite
+	spreet --minify-index-file --retina $(SPRITE_SRC) $(PUBLIC)/sprites/sprite@2x
 
 style: $(STYLE)
-$(STYLE): style/build-style.ts $(wildcard style/src/*.ts)
-	cd style && node build-style.ts ../$(STYLE)
+$(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/elevate-res/*.svg)
+	cd style && node build-style.ts ../$(STYLE) ../$(SPRITE_SRC)
 
 # ---- app
 install: web-install style-install
@@ -78,9 +95,18 @@ dev: assets
 	cd web && npm run dev
 
 # Renders the test views (web/scripts/views.json) into data/compare/ and writes a
-# side-by-side sheet against any reference images in data/ref/.
-compare: assets $(MAP)
+# side-by-side sheet, difference images and scores against the images in data/ref/.
+compare: assets $(MAP) $(CONTOURS)
 	cd web && node scripts/compare.ts
+
+# Private Elevate reference: `make ref-server` (foreground; downloads mapsforgesrv, the
+# Elevate theme and the OpenAndroMaps Slovenia map into data/ on first run, ~1.2 GB),
+# then `make ref` in another terminal renders data/ref/<view>-z<zoom>.png from it.
+ref-server:
+	scripts/elevate-server.sh
+
+ref:
+	cd web && node scripts/render-ref.ts
 
 clean-tiles:
 	rm -f $(MAP)

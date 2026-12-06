@@ -278,7 +278,9 @@ function node_function()
 
 	-- Write 'mountain_peak' and 'water_name'
 	local natural = Find("natural")
-	if natural == "peak" or natural == "volcano" then
+	-- potka: saddles and mountain passes too, as class "saddle"
+	if natural == "saddle" or (Find("mountain_pass") == "yes" and natural == "") then natural = "saddle" end
+	if natural == "peak" or natural == "volcano" or natural == "saddle" then
 		Layer("mountain_peak", false)
 		SetEleAttributes()
 		AttributeInteger("rank", 1)
@@ -306,7 +308,7 @@ z12MinorRoadValues = Set { "unclassified", "residential", "road", "living_street
 z12OtherRoadValues = Set { "raceway" }
 z13RoadValues     = Set { "service" }
 -- potka: tracks and trails from z12, so a hiking map shows them two zooms earlier than stock OMT
-potkaZ12PathValues = Set { "track", "path", "bridleway" }
+potkaZ12PathValues = Set { "track", "path", "bridleway", "footway", "steps" }
 manMadeRoadValues = Set { "pier", "bridge" }
 pathValues      = Set { "footway", "cycleway", "bridleway", "path", "steps", "pedestrian", "platform" }
 linkValues      = Set { "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" }
@@ -337,15 +339,16 @@ poiTags         = { aerialway = Set { "station" },
 					barrier = Set { "bollard", "border_control", "cycle_barrier", "gate", "lift_gate", "sally_port", "stile", "toll_booth" },
 					building = Set { "dormitory" },
 					highway = Set { "bus_stop" },
-					historic = Set { "monument", "castle", "ruins" },
+					historic = Set { "monument", "castle", "ruins", "wayside_shrine", "wayside_cross" },  -- potka: wayside shrines and crosses
+					natural = Set { "spring", "cave_entrance" },  -- potka
 					landuse = Set { "basin", "brownfield", "cemetery", "reservoir", "winter_sports" },
 					leisure = Set { "dog_park", "escape_game", "garden", "golf_course", "ice_rink", "hackerspace", "marina", "miniature_golf", "park", "pitch", "playground", "sports_centre", "stadium", "swimming_area", "swimming_pool", "water_park" },
 					office = Set { "accountant", "advertising_agency", "architect", "association", "bail_bond_agent", "charity", "company", "construction_company", "consulting", "cooperative", "courier", "coworking", "diplomatic", "educational_institution", "employment_agency", "energy_supplier", "engineer", "estate_agent", "financial", "financial_advisor", "forestry", "foundation", "geodesist", "government", "graphic_design", "guide", "harbour_master", "health_insurance", "insurance", "interior_design", "it", "lawyer", "logistics", "marketing", "moving_company", "newspaper", "ngo", "notary", "physician", "political_party", "private_investigator", "property_management", "publisher", "quango", "religion", "research", "security", "surveyor", "tax_advisor", "taxi", "telecommunication", "therapist", "translator", "travel_agent", "tutoring", "union", "university", "water_utility", "web_design", "wedding_planner" },
 					railway = Set { "halt", "station", "subway_entrance", "train_station_entrance", "tram_stop" },
 					shop = Set { "accessories", "alcohol", "antiques", "art", "bag", "bakery", "beauty", "bed", "beverages", "bicycle", "books", "boutique", "butcher", "camera", "car", "car_repair", "car_parts", "carpet", "charity", "chemist", "chocolate", "clothes", "coffee", "computer", "confectionery", "convenience", "copyshop", "cosmetics", "deli", "delicatessen", "department_store", "doityourself", "dry_cleaning", "electronics", "erotic", "fabric", "florist", "frozen_food", "furniture", "garden_centre", "general", "gift", "greengrocer", "hairdresser", "hardware", "hearing_aids", "hifi", "ice_cream", "interior_decoration", "jewelry", "kiosk", "lamps", "laundry", "locksmith", "mall", "massage", "mobile_phone", "motorcycle", "music", "musical_instrument", "newsagent", "optician", "outdoor", "paint", "perfume", "perfumery", "pet", "photo", "second_hand", "shoes", "sports", "stationery", "supermarket", "tailor", "tattoo", "ticket", "tobacco", "toys", "travel_agency", "video", "video_games", "watches", "weapons", "wholesale", "wine" },
 					sport = Set { "american_football", "archery", "athletics", "australian_football", "badminton", "baseball", "basketball", "beachvolleyball", "billiards", "bmx", "boules", "bowls", "boxing", "canadian_football", "canoe", "chess", "climbing", "climbing_adventure", "cricket", "cricket_nets", "croquet", "curling", "cycling", "disc_golf", "diving", "dog_racing", "equestrian", "fatsal", "field_hockey", "free_flying", "gaelic_games", "golf", "gymnastics", "handball", "hockey", "horse_racing", "horseshoes", "ice_hockey", "ice_stock", "judo", "karting", "korfball", "long_jump", "model_aerodrome", "motocross", "motor", "multi", "netball", "orienteering", "paddle_tennis", "paintball", "paragliding", "pelota", "racquet", "rc_car", "rowing", "rugby", "rugby_league", "rugby_union", "running", "sailing", "scuba_diving", "shooting", "shooting_range", "skateboard", "skating", "skiing", "soccer", "surfing", "swimming", "table_soccer", "table_tennis", "team_handball", "tennis", "toboggan", "volleyball", "water_ski", "yoga" },
-					tourism = Set { "alpine_hut", "aquarium", "artwork", "attraction", "bed_and_breakfast", "camp_site", "caravan_site", "chalet", "gallery", "guest_house", "hostel", "hotel", "information", "motel", "museum", "picnic_site", "theme_park", "viewpoint", "zoo" },
-					waterway = Set { "dock" } }
+					tourism = Set { "alpine_hut", "aquarium", "artwork", "attraction", "bed_and_breakfast", "camp_site", "caravan_site", "chalet", "gallery", "guest_house", "hostel", "hotel", "information", "motel", "museum", "picnic_site", "theme_park", "viewpoint", "zoo", "wilderness_hut" },  -- potka: wilderness_hut
+					waterway = Set { "dock", "waterfall" } }  -- potka: waterfall
 -- poiTags keys in alphabetical order: GetPOIRank tries them in this order, and the first key an object has decides its class
 poiTagOrder     = {}
 for k in pairs(poiTags) do poiTagOrder[#poiTagOrder+1] = k end
@@ -404,7 +407,30 @@ function relation_scan_function()
 	if Find("type")=="boundary" and Find("boundary")=="administrative" then
 		Accept()
 	end
+	-- potka: hiking route relations, written onto their member ways as the hiking_route layer
+	local route = Find("route")
+	if Find("type")=="route" and (route=="hiking" or route=="foot") then
+		Accept()
+	end
+	-- potka: national parks and protected areas mapped as boundary relations, written as areas
+	-- by relation_function (tilemaker only builds multipolygon relations by itself)
+	local boundary = Find("boundary")
+	if Find("type")=="boundary" and (boundary=="national_park" or boundary=="protected_area") then
+		Accept()
+	end
 end
+
+-- potka: protected-area boundary relations as 'park' areas
+function relation_function()
+	if Find("type")=="boundary" then
+		WritePark(Find("boundary"), "")
+	end
+end
+
+-- potka: hiking route networks, most important first
+hikingNetworkRank = { iwn=1, nwn=2, rwn=3, lwn=4 }
+-- potka: OSM sac_scale values as grades 1-6 (T1-T6)
+sacScaleGrade = { hiking=1, mountain_hiking=2, demanding_mountain_hiking=3, alpine_hiking=4, demanding_alpine_hiking=5, difficult_alpine_hiking=6 }
 
 function write_to_transportation_layer(minzoom, highway_class, subclass, ramp, service, is_rail, is_road, is_area)
 	Layer("transportation", is_area)
@@ -446,6 +472,16 @@ function write_to_transportation_layer(minzoom, highway_class, subclass, ramp, s
 		AttributeBoolean("toll", Find("toll") == "yes", accessMinzoom)
 		if Find("expressway") == "yes" then AttributeBoolean("expressway", true, 7) end
 		if Holds("mtb_scale") then Attribute("mtb_scale", Find("mtb:scale"), 10) end
+		-- potka: trail difficulty and visibility on paths, grade on tracks
+		if highway_class == "path" then
+			local sac = sacScaleGrade[Find("sac_scale")]
+			if sac then AttributeInteger("sac_scale", sac) end
+			local vis = Find("trail_visibility")
+			if vis ~= "" then Attribute("trail_visibility", vis) end
+		elseif highway_class == "track" then
+			local grade = Find("tracktype")
+			if grade ~= "" then Attribute("tracktype", grade) end
+		end
 	end
 end
 
@@ -514,11 +550,31 @@ function way_function()
 	--  because otherwise we get multiple renderings where boundaries are coterminous
 	local admin_level = 11
 	local isBoundary = false
+	local hikingNetwork, hikingRef = nil, nil
 	while true do
 		local rel = NextRelation()
 		if not rel then break end
-		isBoundary = true
-		admin_level = math.min(admin_level, tonumber(FindInRelation("admin_level")) or 11)
+		if FindInRelation("type") == "route" then
+			-- potka: keep the most important hiking network of the way, and its ref
+			local net = FindInRelation("network")
+			local rank = hikingNetworkRank[net] or 4
+			local ref = FindInRelation("ref")
+			if not hikingNetwork or rank < hikingNetworkRank[hikingNetwork] then
+				hikingNetwork = hikingNetworkRank[net] and net or "lwn"
+				hikingRef = ref
+			elseif rank == hikingNetworkRank[hikingNetwork] and (hikingRef or "") == "" then
+				hikingRef = ref  -- same network: a route with a ref beats one without
+			end
+		elseif FindInRelation("boundary") == "administrative" then
+			isBoundary = true
+			admin_level = math.min(admin_level, tonumber(FindInRelation("admin_level")) or 11)
+		end
+	end
+	if hikingNetwork then
+		Layer("hiking_route", false)
+		Attribute("network", hikingNetwork)
+		if hikingRef and hikingRef ~= "" then Attribute("ref", hikingRef) end
+		MinZoom(hikingNetworkRank[hikingNetwork] <= 2 and 7 or 11)
 	end
 
 	-- Boundaries in ways
@@ -728,6 +784,14 @@ function way_function()
 		Attribute("class", class)
 	end
 
+	-- potka: cliffs, ridges and other terrain lines (Elevate "natural ways")
+	if natural=="cliff" or natural=="ridge" or natural=="arete" or natural=="earth_bank" or natural=="gully" then
+		Layer("natural_line", false)
+		Attribute("class", natural)
+		SetNameAttributes()
+		MinZoom(13)
+	end
+
 	-- Set 'waterway' and associated
 	if waterwayClasses[waterway] and not is_closed then
 		if waterway == "river" and Holds("name") then
@@ -810,6 +874,12 @@ function way_function()
 		Attribute("class", landcoverKeys[l])
 		if l=="wetland" then Attribute("subclass", Find("wetland"))
 		else Attribute("subclass", l) end
+		-- potka: forest type, for the coniferous/deciduous/mixed patterns
+		if landcoverKeys[l]=="wood" then
+			local leaf = Find("leaf_type")
+			if leaf=="" then leaf = ({ coniferous="needleleaved", deciduous="broadleaved", mixed="mixed" })[Find("wood")] or "" end
+			if leaf~="" then Attribute("leaf_type", leaf) end
+		end
 		write_name = true
 
 	-- Set 'landuse' (from landuse, amenity, leisure, tourism, place, waterway)
@@ -832,17 +902,7 @@ function way_function()
 	-- Parks
 	-- **** name?
 	if boundary=="national_park" or boundary=="protected_area" or leisure=="nature_reserve" then
-		Layer("park",true)
-		if leisure=="nature_reserve" then Attribute("class", leisure)
-		elseif boundary=="national_park" then Attribute("class", boundary)
-		elseif boundary=="protected_area" then
-			local protection_title = Find("protection_title")
-			if protection_title~="" then
-				class = protection_title:gsub(" ", "_"):lower()
-				Attribute("class", class)
-			end
-		end
-		SetNameAttributes()
+		WritePark(boundary, leisure)
 	end
 
 	-- POIs ('poi' and 'poi_detail')
@@ -876,15 +936,20 @@ end
 -- ==========================================================
 -- Common functions
 
+lowZoomPoi = Set { "alpine_hut", "wilderness_hut", "camp_site", "station" }
+
 -- Write a way centroid to POI layer
 function WritePOI(class,subclass,rank)
 	local layer = "poi"
-	if rank>4 then layer="poi_detail" end
+	-- potka: huts, campsites and stations get low-zoom markers (Elevate Z12-13), so keep them
+	-- in the z12+ layer whatever their rank
+	if rank>4 and not lowZoomPoi[subclass] then layer="poi_detail" end
 	LayerAsCentroid(layer)
 	SetNameAttributes()
 	AttributeInteger("rank", rank)
 	Attribute("class", class)
 	Attribute("subclass", subclass)
+	SetEleAttributes()  -- potka: huts and other POIs show their elevation
 	-- layer defaults to 0
 	local layer = tonumber(Find("layer")) or 0
 	AttributeInteger("layer", math.floor(layer))
@@ -894,6 +959,31 @@ function WritePOI(class,subclass,rank)
 	local level = tonumber(Find("level"))
 	if level then
 		AttributeInteger("level", math.floor(level))
+	end
+end
+
+-- Write a protected area to the 'park' layer (from a way, a multipolygon or a boundary relation)
+function WritePark(boundary, leisure)
+	if not (boundary=="national_park" or boundary=="protected_area" or leisure=="nature_reserve") then return end
+	Layer("park",true)
+	if leisure=="nature_reserve" then Attribute("class", leisure)
+	elseif boundary=="national_park" then Attribute("class", boundary)
+	elseif boundary=="protected_area" then
+		local protection_title = Find("protection_title")
+		if protection_title~="" then
+			Attribute("class", (protection_title:gsub(" ", "_"):lower()))
+		else
+			Attribute("class", "protected_area")
+		end
+	end
+	SetMinZoomByAreaWithLimit(6)  -- potka: large parks from z6 (Elevate shows them from Z7)
+	SetNameAttributes()
+	-- potka: one label point per park, so its name is not repeated on every tile
+	if HasNames() then
+		LayerAsCentroid("park")
+		Attribute("class", "label")
+		SetMinZoomByAreaWithLimit(6)
+		SetNameAttributes()
 	end
 end
 

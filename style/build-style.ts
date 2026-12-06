@@ -1,18 +1,25 @@
 // Assembles the layer modules in src/ into a MapLibre style, validates it, and writes it.
-// Usage: node build-style.ts <out.json>
-import { writeFileSync } from "node:fs";
+// Also writes the sprite's source images: every Elevate SVG a layer asked for (src/sprites.ts),
+// resized to the height Elevate draws it, into <sprite-dir> for spreet.
+// Usage: node build-style.ts <out.json> <sprite-dir>
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
-import { base } from "./src/base.ts";
+import { base, specialAreas } from "./src/base.ts";
 import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
+import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
 import { labels } from "./src/labels.ts";
+import { routeLabels, routes } from "./src/routes.ts";
+import { usedImages } from "./src/sprites.ts";
+import { terrainLines, terrainSymbols } from "./src/terrain.ts";
 import { transport } from "./src/transport.ts";
 import { SOURCE } from "./src/util.ts";
 import { water } from "./src/water.ts";
 
-const out = process.argv[2];
-if (!out) {
-  console.error("usage: node build-style.ts <out.json>");
+const [out, spriteDir] = process.argv.slice(2);
+if (!out || !spriteDir) {
+  console.error("usage: node build-style.ts <out.json> <sprite-dir>");
   process.exit(2);
 }
 
@@ -29,12 +36,19 @@ const style: StyleSpecification = {
       url: "pmtiles://tiles/map.pmtiles",
       attribution:
         '<a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> ' +
-        '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>',
+        '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> ' +
+        '| Style based on <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a> by Tobias Kühn (CC BY-NC-SA 4.0)',
+    },
+    [CONTOURS]: {
+      type: "vector",
+      url: "pmtiles://tiles/contours.pmtiles",
+      attribution:
+        'Contours: <a href="https://mapterhorn.com">Mapterhorn</a>; ARSO (CC BY 4.0); Copernicus GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA',
     },
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...water, ...buildings, ...transport, ...boundaries, ...labels],
+  layers: [...base, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...routes, ...terrainSymbols, ...contourLabels, ...routeLabels, ...labels],
 };
 
 const ids = new Set<string>();
@@ -52,3 +66,24 @@ if (errors.length) {
 
 writeFileSync(out, JSON.stringify(style, null, 1) + "\n");
 console.log(`wrote ${out}: ${style.layers.length} layers`);
+
+// Sprite sources. Elevate's SVGs mostly lack a viewBox and are 580 px or so; give them one and
+// the drawn size, so spreet rasterises them at that size (and twice it for @2x).
+rmSync(spriteDir, { recursive: true, force: true });
+mkdirSync(spriteDir, { recursive: true });
+for (const [name, { file, height }] of usedImages()) {
+  const svg = readFileSync(path.join(import.meta.dirname, "elevate-res", `${file}.svg`), "utf8");
+  const root = svg.match(/<svg\b[^>]*>/)?.[0];
+  if (!root) throw new Error(`${file}.svg: no <svg> element`);
+  const attr = (k: string) => root.match(new RegExp(`\\s${k}="([^"]*)"`))?.[1];
+  const w = parseFloat(attr("width") ?? "0");
+  const h = parseFloat(attr("height") ?? "0");
+  const viewBox = attr("viewBox") ?? `0 0 ${w} ${h}`;
+  const [, , vw, vh] = viewBox.split(/[\s,]+/).map(Number);
+  const width = Math.max(1, Math.round((height * vw) / vh));
+  const newRoot = root
+    .replace(/\s(width|height|viewBox)="[^"]*"/g, "")
+    .replace(/<svg\b/, `<svg width="${width}" height="${height}" viewBox="${viewBox}"`);
+  writeFileSync(path.join(spriteDir, `${name}.svg`), svg.replace(root, newRoot));
+}
+console.log(`wrote ${usedImages().size} sprite images to ${spriteDir}`);

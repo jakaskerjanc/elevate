@@ -1,166 +1,149 @@
-// Roads, tracks, paths, railways, aerialways, airports.
-// M1 draws tracks and paths plainly; M3 restyles them by difficulty (sac_scale).
+// Roads, tracks, paths, railways, aerialways (Elevate "highway casings", "highway cores",
+// "railways", "aerial ways"). As in Elevate, every casing is drawn before any core.
+import { zooms } from "./base.ts";
 import { palette as c } from "./palette.ts";
-import { SOURCE, classIn, zoomRamp, type Expr, type Layer } from "./util.ts";
+import { SOURCE, argb, classIn, mfLine, mfWidth, mz, subclassIn, type Expr, type Layer, type PerZoom } from "./util.ts";
 
 const TRANSPORT = { source: SOURCE, "source-layer": "transportation" } as const;
-const tunnelFade: Expr = ["case", ["==", ["get", "brunnel"], "tunnel"], 0.45, 1];
+const isTunnel: Expr = ["==", ["get", "brunnel"], "tunnel"];
+const tunnelFade: Expr = ["case", isTunnel, 0.4, 1];
+const unpaved: Expr = ["==", ["get", "surface"], "unpaved"];
+const paved: Expr = ["==", ["get", "surface"], "paved"];
 
-interface RoadClass {
-  id: string;
-  classes: string[];
-  fill: string;
-  casing: string;
-  minzoom: number;
-  casingFrom: number;
-  /** Fill width in px at the given zooms. */
-  width: [number, number][];
+interface LineOpts {
+  Zmin?: number;
+  Zmax?: number;
+  dash?: number[];
+  cap?: "butt" | "round";
+  dy?: PerZoom;
 }
 
-// Ordered minor → major: later entries draw on top.
-const roads: RoadClass[] = [
-  { id: "service", classes: ["service"], fill: c.service, casing: c.casing, minzoom: 14, casingFrom: 14, width: [[14, 1], [16, 4], [18, 10]] },
-  { id: "minor", classes: ["minor", "busway"], fill: c.minor, casing: c.casing, minzoom: 12, casingFrom: 13, width: [[12, 0.6], [14, 2.2], [16, 7], [18, 16]] },
-  { id: "tertiary", classes: ["tertiary"], fill: c.tertiary, casing: c.casing, minzoom: 10, casingFrom: 12, width: [[10, 0.6], [12, 1.8], [14, 3.5], [16, 9], [18, 20]] },
-  { id: "secondary", classes: ["secondary"], fill: c.secondary, casing: c.secondaryCasing, minzoom: 8, casingFrom: 11, width: [[8, 0.5], [10, 1], [12, 2.4], [14, 4], [16, 10], [18, 22]] },
-  { id: "primary", classes: ["primary"], fill: c.primary, casing: c.primaryCasing, minzoom: 7, casingFrom: 10, width: [[7, 0.6], [9, 1.2], [12, 2.8], [14, 4.5], [16, 11], [18, 24]] },
-  { id: "trunk", classes: ["trunk"], fill: c.trunk, casing: c.trunkCasing, minzoom: 5, casingFrom: 9, width: [[5, 0.6], [8, 1.4], [12, 3.2], [14, 5], [16, 12], [18, 26]] },
-  { id: "motorway", classes: ["motorway"], fill: c.motorway, casing: c.motorwayCasing, minzoom: 5, casingFrom: 8, width: [[5, 0.7], [8, 1.6], [12, 3.5], [14, 5.5], [16, 13], [18, 28]] },
+/** One Elevate <line> on the transportation layer. `color` may be an expression. */
+function line(id: string, filter: Expr, color: string | Expr, width: PerZoom, o: LineOpts = {}): Layer {
+  const paint = mfLine(typeof color === "string" ? color : "#000000", width, { dash: o.dash, dy: o.dy });
+  return {
+    id,
+    type: "line",
+    ...TRANSPORT,
+    ...zooms(o.Zmin, o.Zmax),
+    filter,
+    layout: { "line-cap": o.cap ?? (o.dash ? "butt" : "round"), "line-join": "round" },
+    paint: { ...paint, "line-color": typeof color === "string" ? paint["line-color"] : color, "line-opacity": tunnelFade },
+  };
+}
+
+const minor = classIn("minor");
+const livingStreet = ["all", minor, subclassIn("living_street")] as Expr;
+const majorClasses = ["tertiary", "secondary", "primary", "trunk"] as const;
+const serviceMain: Expr = ["all", classIn("service"), ["!", ["in", ["get", "service"], ["literal", ["driveway", "emergency_access", "drive-through", "parking_aisle"]]]]];
+const serviceMinor: Expr = ["all", classIn("service"), ["in", ["get", "service"], ["literal", ["driveway", "emergency_access", "drive-through", "parking_aisle"]]]];
+const track = classIn("track");
+const grade = (...g: string[]): Expr => ["in", ["get", "tracktype"], ["literal", g]];
+const path = classIn("path");
+const pathOnly = (...sub: string[]): Expr => ["all", path, subclassIn(...sub)];
+
+// ---------------------------------------------------------------- casings
+const casings: Layer[] = [
+  // Tracks: the brown line is their casing.
+  line("track-casing-z12", ["all", track, grade("grade1")], c.track, 1.4, { Zmin: 12, Zmax: 12, cap: "butt" }),
+  line("track-casing-z13", track, c.track, 1.2, { Zmin: 13, Zmax: 13, cap: "butt" }),
+  line("track-casing-grade12", ["all", track, grade("grade1", "grade2")], c.track, 0.95, { Zmin: 14, cap: "butt" }),
+  line("track-casing-grade3", ["all", track, grade("grade3")], c.track, 0.95, { Zmin: 14, dash: [21, 5] }),
+  line("track-casing-grade4", ["all", track, grade("grade4")], c.track, 0.95, { Zmin: 14, dash: [21, 5, 8, 5] }),
+  line("track-casing-grade5", ["all", track, grade("grade5")], c.track, 0.95, { Zmin: 14, dash: [8, 5] }),
+  line("track-casing-nograde", ["all", track, ["!", ["has", "tracktype"]]], c.track, 0.95, { Zmin: 14, dash: [4, 1, 11, 1, 4, 5] }),
+
+  line("service-casing", serviceMain, c.serviceCasing, 1.1, { Zmin: 13 }),
+  line("service-minor-casing", serviceMinor, c.serviceCasing, 0.7, { Zmin: 15 }),
+  line("minor-casing", ["any", minor, pathOnly("pedestrian")], c.roadCasing, 1.3, { Zmin: 12 }),
+  line("major-casing", classIn(...majorClasses), c.roadCasing, 1.45, { Zmin: 12, cap: "butt" }),
+  line("motorway-casing", classIn("motorway"), c.motorway, 2, { Zmin: 12, cap: "butt" }),
 ];
 
-/** Casing width: the fill width plus a border that grows with zoom. */
-const casingWidth = (w: [number, number][]): [number, number][] =>
-  w.map(([z, px]) => [z, px + (z >= 15 ? 2.5 : z >= 12 ? 1.6 : 1)]);
+// ---------------------------------------------------------------- paths
+// Colour by SAC scale; without one, footways and paved paths grey, other paths brown.
+const sacColor: Expr = [
+  "match",
+  ["coalesce", ["get", "sac_scale"], 0],
+  1, argb(c.pathT1),
+  2, argb(c.pathT2),
+  3, argb(c.pathT3),
+  [4, 5, 6], argb(c.pathT4),
+  ["case", ["any", subclassIn("footway"), paved], argb(c.footway), argb(c.path)],
+];
+const hasSac: Expr = ["has", "sac_scale"];
+const visibility = (...v: string[]): Expr => ["in", ["get", "trail_visibility"], ["literal", v]];
+const noVisibility: Expr = ["!", ["has", "trail_visibility"]];
+const trail = pathOnly("path", "footway", "bridleway");
 
-const roadCasings: Layer[] = roads.map((r) => ({
-  id: `road-${r.id}-casing`,
-  type: "line",
-  ...TRANSPORT,
-  minzoom: r.casingFrom,
-  filter: classIn(...r.classes),
-  layout: { "line-cap": "round", "line-join": "round" },
-  paint: { "line-color": r.casing, "line-width": zoomRamp(1.5, casingWidth(r.width)), "line-opacity": tunnelFade },
-}));
-
-const roadFills: Layer[] = roads.map((r) => ({
-  id: `road-${r.id}`,
-  type: "line",
-  ...TRANSPORT,
-  minzoom: r.minzoom,
-  filter: classIn(...r.classes),
-  layout: { "line-cap": "round", "line-join": "round" },
-  paint: {
-    // Below the casing zoom, minor roads would vanish as white on pale ground: draw them in the casing colour.
-    "line-color": r.fill === c.minor || r.fill === c.service || r.fill === c.tertiary
-      ? ["step", ["zoom"], r.casing, r.casingFrom, r.fill]
-      : r.fill,
-    "line-width": zoomRamp(1.5, r.width),
-    "line-opacity": tunnelFade,
-  },
-}));
-
-const subclassIs = (...v: string[]): Expr => ["in", ["get", "subclass"], ["literal", v]];
-
-const tracksAndPaths: Layer[] = [
-  {
-    id: "track",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 12,
-    filter: classIn("track"),
-    layout: { "line-join": "round" },
-    paint: {
-      "line-color": c.track,
-      "line-width": zoomRamp(1.4, [[12, 0.8], [14, 1.4], [16, 2.4], [18, 4]]),
-      "line-dasharray": [5, 2],
-      "line-opacity": tunnelFade,
-    },
-  },
-  {
-    id: "path",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 12,
-    filter: ["all", classIn("path"), ["!", subclassIs("steps", "pedestrian", "platform")]],
-    layout: { "line-join": "round" },
-    paint: {
-      "line-color": c.path,
-      "line-width": zoomRamp(1.4, [[12, 0.6], [14, 1.2], [16, 2], [18, 3]]),
-      "line-dasharray": [3, 1.5],
-      "line-opacity": tunnelFade,
-    },
-  },
-  {
-    id: "path-steps",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 14,
-    filter: ["all", classIn("path"), subclassIs("steps")],
-    paint: {
-      "line-color": c.steps,
-      "line-width": zoomRamp(1.4, [[14, 2], [16, 4], [18, 6]]),
-      "line-dasharray": [0.3, 0.3],
-    },
-  },
+// Dash by trail visibility: good (or unknown without SAC) long dashes; unknown with SAC dash-dot;
+// intermediate and bad shorter dashes.
+const pathVariants: [string, Expr, number[], number[]][] = [
+  ["good", ["any", visibility("excellent", "good"), ["all", noVisibility, ["!", hasSac]]], [17, 1], [0, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 3]],
+  ["unknown", ["all", noVisibility, hasSac], [11, 2, 2, 2], [0, 3, 1, 3, 1, 9]],
+  ["intermediate", visibility("intermediate"), [9, 7], [0, 1, 1, 2, 1, 2, 1, 8]],
+  ["bad", visibility("bad", "horrible", "no"), [4, 6], [0, 1.5, 1, 7.5]],
 ];
 
-const pedestrian: Layer[] = [
-  {
-    id: "road-pedestrian",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 14,
-    filter: ["all", classIn("path"), subclassIs("pedestrian")],
-    layout: { "line-cap": "round", "line-join": "round" },
-    paint: { "line-color": "#f3f0ea", "line-width": zoomRamp(1.5, [[14, 1.5], [16, 5], [18, 12]]) },
-  },
+const paths: Layer[] = [
+  ...pathVariants.flatMap(([name, vis, dash, dots]): Layer[] => [
+    line(`path-${name}`, ["all", trail, vis], sacColor, 0.65, { Zmin: 13, dash }),
+    // T5 and T6: white dots over the black line; T6 also a thin white centre.
+    line(`path-${name}-t56`, ["all", trail, vis, [">=", ["get", "sac_scale"], 5]], c.pathT5Dots, 0.65, { Zmin: 13, dash: dots }),
+    line(`path-${name}-t6`, ["all", trail, vis, ["==", ["get", "sac_scale"], 6]], c.white, 0.15, { Zmin: 13, dash }),
+  ]),
+  line("steps", pathOnly("steps"), c.footway, 0.65, { Zmin: 13, cap: "butt" }),
+  line("steps-pattern", pathOnly("steps"), ["case", hasSac, sacColor, argb("#DDDDDD")], 0.65, { Zmin: 13, dash: [3, 3] }),
+  line("cycleway", pathOnly("cycleway"), c.cycleway, 0.8, { Zmin: 13 }),
 ];
 
+// ---------------------------------------------------------------- cores
+const majorCore = (cls: (typeof majorClasses)[number], color: string): Layer =>
+  line(`${cls}-core`, classIn(cls), color, 1.05, { Zmin: 12 });
+
+const cores: Layer[] = [
+  // Track cores.
+  line("track-core-grade1-low", ["all", track, grade("grade1")], c.white, 0.8, { Zmin: 12, Zmax: 13 }),
+  line("track-core-z13", ["all", track, ["!", grade("grade1")]], c.unpaved, 0.8, { Zmin: 13, Zmax: 13 }),
+  // Z14+: white core on grade 1, light unpaved core on the rest (as the rendered Elevate shows;
+  // the theme's thin dark centre line does not appear in its output).
+  line("track-core", track, ["case", ["all", grade("grade1"), ["!", unpaved]], argb(c.white), argb(c.unpaved)], 0.5, { Zmin: 14 }),
+
+  line("service-core", serviceMain, ["step", ["zoom"], argb(c.white), mz(14), ["case", unpaved, argb(c.unpaved), argb(c.white)]], 0.65, { Zmin: 13 }),
+  line("service-minor-core", serviceMinor, ["case", unpaved, argb(c.unpaved), argb(c.white)], 0.35, { Zmin: 15 }),
+  line("pedestrian-core", pathOnly("pedestrian"), c.white, 0.9, { Zmin: 12 }),
+  line("minor-core", ["all", minor, ["!", livingStreet]], ["step", ["zoom"], argb(c.white), mz(14), ["case", unpaved, argb(c.unpaved), argb(c.white)]], 0.9, { Zmin: 12 }),
+  line("living-street-core", livingStreet, c.livingStreet, 0.9, { Zmin: 12 }),
+
+  // Major roads: cores only below Z12.
+  line("tertiary-low", classIn("tertiary"), c.tertiaryLow, 1.5, { Zmin: 11, Zmax: 11 }),
+  line("secondary-low", classIn("secondary"), c.secondaryLow, 1.5, { Zmin: 10, Zmax: 11 }),
+  line("primary-low", classIn("primary"), c.primary, { 0: 1.7 }, { Zmin: 8, Zmax: 11 }),
+  line("trunk-low", classIn("trunk"), c.trunk, 1.7, { Zmin: 8, Zmax: 11 }),
+  line("motorway-low", classIn("motorway"), c.motorway, 1.8, { Zmin: 7, Zmax: 11 }),
+  majorCore("tertiary", c.tertiary),
+  majorCore("secondary", c.secondary),
+  majorCore("primary", c.primary),
+  majorCore("trunk", c.trunk),
+  line("motorway-core", classIn("motorway"), c.motorwayCore, 0.55, { Zmin: 12 }),
+];
+
+// ---------------------------------------------------------------- railways, aerialways
+const railMain: Expr = ["all", classIn("rail"), subclassIn("rail", "narrow_gauge", "preserved", "funicular")];
 const rail: Layer[] = [
-  {
-    id: "rail",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 8,
-    filter: ["all", classIn("rail"), ["!", subclassIs("tram", "subway", "light_rail")]],
-    paint: { "line-color": c.rail, "line-width": zoomRamp(1.4, [[8, 0.6], [12, 1.2], [16, 2.5]]), "line-opacity": tunnelFade },
-  },
-  {
-    id: "rail-ties",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 12,
-    filter: ["all", classIn("rail"), ["!", subclassIs("tram", "subway", "light_rail")], ["!=", ["get", "brunnel"], "tunnel"]],
-    paint: {
-      "line-color": c.rail,
-      "line-width": zoomRamp(1.4, [[12, 3], [16, 6]]),
-      "line-dasharray": [0.15, 2.5],
-    },
-  },
-  {
-    id: "aerialway",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 11,
-    filter: classIn("aerialway"),
-    paint: { "line-color": c.aerialway, "line-width": zoomRamp(1.4, [[11, 0.6], [16, 1.4]]) },
-  },
-  {
-    id: "aerialway-pylons",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 13,
-    filter: classIn("aerialway"),
-    paint: { "line-color": c.aerialway, "line-width": zoomRamp(1.4, [[13, 4], [16, 7]]), "line-dasharray": [0.12, 6] },
-  },
-  {
-    id: "ferry",
-    type: "line",
-    ...TRANSPORT,
-    minzoom: 10,
-    filter: classIn("ferry"),
-    paint: { "line-color": c.ferry, "line-width": 1, "line-dasharray": [4, 3] },
-  },
+  line("rail-low", railMain, c.railLow, 0.2, { Zmin: 10, Zmax: 12 }),
+  line("rail-low-ties", railMain, c.railLow, 0.5, { Zmin: 10, Zmax: 12, dash: [2, 3, 2, 14] }),
+  line("rail-casing", railMain, c.rail, 0.55, { Zmin: 13, cap: "butt" }),
+  line("rail-core", railMain, c.railCore, 0.4, { Zmin: 13, cap: "butt" }),
+  line("rail-dash", railMain, c.rail, 0.4, { Zmin: 13, dash: [15, 15] }),
+  line("tram", classIn("transit"), "#9999CC", 0.2, { Zmin: 13 }),
+  line("tram-ties", classIn("transit"), "#9999CC", 0.5, { Zmin: 13, dash: [2, 3, 2, 14] }),
+
+  line("aerialway", ["all", classIn("aerialway"), subclassIn("cable_car", "gondola", "chair_lift", "mixed_lift")], c.aerialway, 0.3, { Zmin: 11, cap: "butt" }),
+  line("aerialway-pylons", ["all", classIn("aerialway"), subclassIn("cable_car", "gondola", "chair_lift", "mixed_lift")], c.aerialway, 4, { Zmin: 11, dash: [0, 10, 1.5, 200] }),
+  line("drag-lift", ["all", classIn("aerialway"), ["!", subclassIn("cable_car", "gondola", "chair_lift", "mixed_lift")]], c.dragLift, 0.2, { Zmin: 14, cap: "butt" }),
+  line("drag-lift-pylons", ["all", classIn("aerialway"), ["!", subclassIn("cable_car", "gondola", "chair_lift", "mixed_lift")]], c.dragLift, 3, { Zmin: 14, dash: [0, 10, 1.5, 150] }),
+  line("ferry", classIn("ferry"), "#5EA9DC", 0.6, { Zmin: 10, dash: [6, 4] }),
 ];
 
 const aeroway: Layer[] = [
@@ -171,7 +154,7 @@ const aeroway: Layer[] = [
     "source-layer": "aeroway",
     minzoom: 11,
     filter: ["all", ["==", ["geometry-type"], "Polygon"], classIn("runway", "taxiway", "apron", "helipad")],
-    paint: { "fill-color": c.runway },
+    paint: { "fill-color": "#dddddd" },
   },
   {
     id: "aeroway-runway",
@@ -180,15 +163,8 @@ const aeroway: Layer[] = [
     "source-layer": "aeroway",
     minzoom: 11,
     filter: ["all", ["==", ["geometry-type"], "LineString"], classIn("runway", "taxiway")],
-    paint: { "line-color": c.runway, "line-width": zoomRamp(1.5, [[11, 2], [14, 8], [16, 20]]) },
+    paint: { "line-color": "#bbbbbb", "line-width": mfWidth({ 0: 2, 14: 4 }) },
   },
 ];
 
-export const transport: Layer[] = [
-  ...aeroway,
-  ...tracksAndPaths,
-  ...pedestrian,
-  ...roadCasings,
-  ...roadFills,
-  ...rail,
-];
+export const transport: Layer[] = [...aeroway, ...casings, ...paths, ...cores, ...rail];

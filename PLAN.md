@@ -9,7 +9,8 @@ Legend for facts: **[V]** = verified by me today (curl/fetch, output checked). *
 ## Decisions confirmed by the user (2026-12-06)
 
 1. **Region:** Slovenia only (`BBOX=13.37,45.42,16.61,46.88`).
-2. **Public site.** Consequences: write the style from scratch (no copied Elevate rules, colour tables or icons); use CC0/own icons only; add attributions (OSM, OpenMapTiles, Mapterhorn/ARSO, BRouter) and a courtesy "inspired by Elevate" credit; tiles go to R2 (§M5); route requests must stay polite toward brouter.de.
+2. **Public site.** Add attributions (OSM, OpenMapTiles, DEM source, BRouter); tiles go to R2 (§M5); route requests must stay polite toward brouter.de.
+   **Changed later the same day:** the style is a **derivative of Elevate** (its colours, patterns, icons and rules are ported), licensed **CC BY-NC-SA 4.0** with attribution, so the site must stay non-commercial. This replaces "write from scratch, CC0 icons only". See `style/LICENSE.md`.
 3. **Desktop only for now.** Skip the PWA/offline phase and client-side routing; no touch/mobile layout work.
 4. **Labels: both languages.** Primary line is the Slovenian `name`; a second smaller line shows `name_en` when it exists and differs. Peaks add `ele`. Implement as a MapLibre `format` expression in M1. **Correction from M0 [V]:** stock tilemaker writes the OSM `name` only to `name:latin` (no `name`, no `name_en`). Set `additional_languages = { "en" }` in `process.lua` to get `name:en`, then format over `name:latin` + `name:en`.
 
@@ -117,6 +118,10 @@ Data flow at run time: MapLibre requests byte ranges from `map.pmtiles` and `dem
   - The Elevate reference screenshots, which need the user (Locus + OAM Slovenia + Elevate, saved to `data/ref/`).
   - Rock, scree and glacier patterns.
   - Path styling by difficulty (M3).
+
+**Elevate port (2026-12-06) [V]:** a local Elevate reference renderer (`make ref-server`, `make ref`: mapsforgesrv + OAM Slovenia + Elevate 5.7, elv-hiking with Elevate's default overlays) replaced the manual screenshots. The style now ports Elevate's rules (Mapsforge zoom Z = MapLibre Z−1; stroke widths ×1.5 per zoom above Z12; dashes unscaled; Liberation fonts; Elevate SVGs as sprite images), giving 211 layers. Added tile layers: `hiking_route` (best network + ref per way), `natural_line` (cliffs, ridges), park label points, SAC scale / trail_visibility / tracktype attributes. Score against the 15 reference images went from 24.7 % pixel match / area ΔE 11.6 (M1 style) to about 76–78 % / 3.3. What remains is mostly spatial: contour positions (different DEM), label placement, and OSM data age.
+
+**Contours (part of M2, done differently) [V]:** pre-built vector contours instead of maplibre-contour: `scripts/build-contours.sh` reads the Mapterhorn z12 Terrarium tiles over the bbox through GDAL's TMS client (~1000 tiles, cached in `data/dem/mapterhorn-cache/`, 4 connections), decodes them (`gdal raster calc`), runs `gdal_contour -i 10` and splits into 500/50/10 m shapefiles; `make contours` → `data/out/contours.pmtiles` (z8–14). Copernicus GLO-30 was tried first and dropped: its voids on steep north faces are filled by interpolation, so cirques and cliff bands (Triglav north face) came out as smooth slopes. Styled like Elevate's "mountains" contours. Hillshade is still to do (Elevate has none in the default view).
 
 ### M2: hillshade + contours (≈1 day)
 - `raster-dem` source, `encoding: "terrarium"`, `tileSize: 512`. In dev use `https://tiles.mapterhorn.com/{z}/{x}/{y}.webp` (z ≤ 17 over SI); in prod use `pmtiles://dem.pmtiles`.

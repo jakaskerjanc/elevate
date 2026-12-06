@@ -1,0 +1,21 @@
+{
+	"layers": {
+		"contour":     { "minzoom": 8,  "maxzoom": 14, "source": "/work/data/dem/contours-500.shp", "source_columns": ["ele"],
+		                 "simplify_below": 15, "simplify_level": 0.00001, "simplify_ratio": 2 },
+		"contour_50":  { "minzoom": 9,  "maxzoom": 14, "source": "/work/data/dem/contours-50.shp", "source_columns": ["ele"],
+		                 "simplify_below": 15, "simplify_level": 0.00001, "simplify_ratio": 2, "write_to": "contour" },
+		"contour_10":  { "minzoom": 14, "maxzoom": 14, "source": "/work/data/dem/contours-10.shp", "source_columns": ["ele"],
+		                 "simplify_below": 15, "simplify_level": 0.00001, "write_to": "contour" }
+	},
+	"settings": {
+		"minzoom": 8,
+		"maxzoom": 14,
+		"basezoom": 14,
+		"include_ids": false,
+		"combine_below": 14,
+		"name": "potka contours",
+		"version": "1",
+		"description": "10 m contours from Mapterhorn terrain tiles: ARSO lidar DMR (CC BY 4.0) in Slovenia; Copernicus GLO-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA",
+		"compress": "gzip"
+	}
+}

@@ -1,6 +1,7 @@
-// Buildings: quiet blocks from z13, so villages and huts read without urban clutter.
+// Buildings (Elevate "buildings etc"), from Z14.
+import { zooms } from "./base.ts";
 import { palette as c } from "./palette.ts";
-import { SOURCE, zoomLinear, type Layer } from "./util.ts";
+import { SOURCE, argb, mfLine, type Layer } from "./util.ts";
 
 export const buildings: Layer[] = [
   {
@@ -8,11 +9,15 @@ export const buildings: Layer[] = [
     type: "fill",
     source: SOURCE,
     "source-layer": "building",
-    minzoom: 13,
-    paint: {
-      "fill-color": c.building,
-      "fill-outline-color": c.buildingLine,
-      "fill-opacity": zoomLinear([[13, 0.6], [15, 1]]),
-    },
+    ...zooms(14),
+    paint: { "fill-color": argb(c.building), "fill-antialias": false },
+  },
+  {
+    id: "building-outline",
+    type: "line",
+    source: SOURCE,
+    "source-layer": "building",
+    ...zooms(14),
+    paint: mfLine(c.buildingLine, 0.1),
   },
 ];

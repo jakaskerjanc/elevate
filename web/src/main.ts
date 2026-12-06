@@ -37,10 +37,6 @@ const map = new maplibregl.Map({
   center: [14.5, 46.15],
   zoom: 8,
   hash: true,
-  attributionControl: {
-    customAttribution:
-      'Style inspired by <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a>',
-  },
 });
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
