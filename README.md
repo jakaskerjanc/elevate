@@ -47,7 +47,8 @@ T2 blue, T3 red, T4+ black, path, track, road), from the OSM tags BRouter return
   profile, and "Use as route" turns it into about 20 waypoints and routes them.
 - The plan lives in the URL (`#map=…&r=<polyline>&d=<limit>&c=1&s=<straight legs>`)
   and in localStorage. Opening a route zooms to it, unless the link's own map position
-  already shows part of it. `?brouter=<url>` uses another BRouter server.
+  already shows part of it. `?brouter=<url>` uses a BRouter server on
+  this machine (localhost only, e.g. a self-hosted one).
 - The route is a purple dashed line, each dash with a thin white edge; the trail colour
   underneath shows through the gaps. Straight legs are purple dots. A leg that cannot be routed (BRouter error, 8 s
   timeout, unreachable) is drawn as a red dotted straight line and the panel says why; it is retried on the next edit.
@@ -61,6 +62,26 @@ Code: `web/src/route/` (`plan.ts` state and undo, `router.ts` engines, `planner.
 leg cache, `elevation.ts` DEM sampling, `profile.ts` chart, `waytype.ts` way kinds and colours, `icons.ts`, `gpx.ts`,
 `index.ts` panel).
 `make test` runs the unit tests; `make check-route` runs the end-to-end check.
+
+## GitHub Pages
+
+`.github/workflows/pages.yml` builds the app and deploys it to GitHub Pages (Actions tab →
+"Deploy to GitHub Pages" → Run, or a push to `main`). The tiles and the generated style
+assets are not in git (each tile file is over GitHub's 100 MB limit), so they live on a
+GitHub Release, `site-data`, which the workflow downloads:
+
+1. Push the repository to GitHub; in Settings → Pages set Source to "GitHub Actions".
+2. `make release` (needs `gh auth login`): uploads `map/contours/dem.pmtiles` and
+   `web-assets.tar.gz` (style.json, glyphs, sprites). Re-run it after rebuilding tiles or
+   changing the style.
+3. Run the workflow. The site is about 530 MB (Pages allows 1 GB); the app uses relative
+   URLs, so it works at the root of a domain or at `https://<user>.github.io/<repo>/`.
+
+Custom domain `potka.jakas.si`: add a DNS record `CNAME potka → <user>.github.io`, then in
+Settings → Pages enter the domain and tick "Enforce HTTPS" once the certificate is issued.
+With an Actions deployment the domain is a repository setting; no `CNAME` file is needed.
+Verifying `jakas.si` in the account's Pages settings stops other repositories from claiming
+its subdomains.
 
 ## Style
 

@@ -22,7 +22,7 @@ const ROUTE_PARAMS = ["r", "p", "d", "c", "s"];
  * `hadView`: the page was opened with a map position in its URL (`#map=`).
  */
 export function setupRoutePlanner(map: maplibregl.Map, demUrl: string, hadView = false): Planner {
-  const base = new URLSearchParams(location.search).get("brouter") ?? BROUTER_URL;
+  const base = routerBase(new URLSearchParams(location.search).get("brouter"));
   // BRouter is a volunteer server: at most 2 requests at a time.
   const router = limitConcurrency(withFallback(brouterRouter(base)), 2);
   const dem = new DemSampler(pmtilesSource(demUrl));
@@ -71,6 +71,23 @@ export function setupRoutePlanner(map: maplibregl.Map, demUrl: string, hadView =
 }
 
 // ---------------------------------------------------------------- persistence
+/**
+ * `?brouter=` may only point at a BRouter on this machine (a local server, or the test's dead
+ * port) or at brouter.de: a link must not be able to send someone's route points to a server of
+ * the link author's choosing.
+ */
+function routerBase(param: string | null): string {
+  if (!param) return BROUTER_URL;
+  try {
+    const host = new URL(param).hostname;
+    if (["localhost", "127.0.0.1", "[::1]", "brouter.de"].includes(host)) return param;
+  } catch {
+    // not a URL
+  }
+  console.warn(`Ignoring ?brouter=${param}: only localhost or brouter.de are allowed`);
+  return BROUTER_URL;
+}
+
 /**
  * Opening a route: zoom to its waypoints, unless the URL's own map position already shows part
  * of it (a reload keeps a zoomed-in view). The panel covers the left (or, narrow, the bottom).

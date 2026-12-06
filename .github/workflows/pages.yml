@@ -1,0 +1,60 @@
+# Builds the web app and deploys it to GitHub Pages. The tiles (map, contours, DEM) and the
+# generated style assets (style.json, glyphs, sprites) are too big for git or need Rust tools,
+# so `make release` uploads them to the GitHub Release named below and this workflow pulls them
+# in. Run it from the Actions tab, or push to main.
+name: Deploy to GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  RELEASE_TAG: site-data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Download tiles and style assets from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data/out data/release
+          gh release download "$RELEASE_TAG" --dir data/out --pattern '*.pmtiles'
+          gh release download "$RELEASE_TAG" --dir data/release --pattern 'web-assets.tar.gz'
+          tar -xzf data/release/web-assets.tar.gz -C web/public
+          ls -la data/out web/public
+      - name: Build
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -20,7 +20,7 @@ SPRITE_SRC := data/sprite-src
 SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 
-.PHONY: all pbf shp tiles contours dem show install web-install style-install assets glyphs sprites style dev test check-route compare ref-server ref clean-tiles
+.PHONY: all pbf shp tiles contours dem show install web-install style-install assets glyphs sprites style dev test check-route compare ref-server ref clean-tiles release
 
 all: tiles contours dem assets
 
@@ -93,6 +93,15 @@ $(SPRITES) &: $(STYLE)
 style: $(STYLE)
 $(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/elevate-res/*.svg)
 	cd style && node build-style.ts ../$(STYLE) ../$(SPRITE_SRC)
+
+# ---- GitHub Pages data: the tiles and generated style assets go on a GitHub Release, which
+# .github/workflows/pages.yml downloads at build time (needs the gh CLI, logged in).
+RELEASE_TAG ?= site-data
+release: assets $(MAP) $(CONTOURS) $(DEM)
+	mkdir -p data/release
+	tar -czf data/release/web-assets.tar.gz -C $(PUBLIC) style.json glyphs sprites
+	gh release view $(RELEASE_TAG) >/dev/null 2>&1 || gh release create $(RELEASE_TAG) --title "Site data" --notes "Tiles and generated style assets for the GitHub Pages build (make release)."
+	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(CONTOURS) $(DEM) data/release/web-assets.tar.gz
 
 # ---- app
 install: web-install style-install
