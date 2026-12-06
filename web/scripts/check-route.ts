@@ -1,4 +1,4 @@
-// End-to-end check of the route planner (PLAN.md M4 acceptance) in headless Chromium, against
+// End-to-end check of the route planner in headless Chromium, against
 // the public BRouter server: about 10 routing requests per run.
 //
 //   node scripts/check-route.ts

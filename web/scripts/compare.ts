@@ -87,7 +87,7 @@ try {
   }
   // Collect MapLibre errors ourselves (a listener also stops MapLibre logging them to the console).
   // Tile load errors are warnings: MapLibre 6 workers occasionally hand a pmtiles:// URL to plain
-  // fetch() ("Failed to fetch"); the area still renders from neighbouring zooms. See PLAN.md M1.
+  // fetch() ("Failed to fetch"); the area still renders from neighbouring zooms.
   await page.evaluate(() => {
     const w = window as unknown as { potkaErrors: string[] };
     w.potkaErrors = [];

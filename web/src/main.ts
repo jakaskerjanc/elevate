@@ -44,7 +44,7 @@ const map = new maplibregl.Map({
   zoom: 8,
   // Named, so the route planner can keep its own parameters (r, p, d, s) in the same hash.
   hash: "map",
-  // No credits on the map: potka is a private project (PLAN.md, "Attribution").
+  // No credits on the map (deliberate); the sources' attribution strings stay in style.json.
   attributionControl: false,
 });
 map.addControl(new maplibregl.NavigationControl());

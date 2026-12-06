@@ -1,4 +1,4 @@
-# Build pipeline. See PLAN.md §5.
+# Build pipeline.
 # Requires: docker, curl, unzip, pmtiles (go-pmtiles), node/npm,
 #           spreet and build_pbf_glyphs (cargo install spreet build_pbf_glyphs).
 include region.env
