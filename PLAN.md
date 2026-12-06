@@ -1,6 +1,6 @@
 # Static hiking map + route planner: implementation plan
 
-Status: plan only, no app code yet. Date: 2026-12-06.
+Status: **M0 done** (2026-12-06); see "M0 results" under §3. Plan date: 2026-12-06.
 Region is a **parameter** (`REGION`, `BBOX`). The examples assume **Slovenia** (`BBOX=13.37,45.42,16.61,46.88`).
 Legend for facts: **[V]** = verified by me today (curl/fetch, output checked). **[S]** = taken from a cited source but not tested. **[A]** = assumption or estimate.
 
@@ -11,7 +11,7 @@ Legend for facts: **[V]** = verified by me today (curl/fetch, output checked). *
 1. **Region:** Slovenia only (`BBOX=13.37,45.42,16.61,46.88`).
 2. **Public site.** Consequences: write the style from scratch (no copied Elevate rules, colour tables or icons); use CC0/own icons only; add attributions (OSM, OpenMapTiles, Mapterhorn/ARSO, BRouter) and a courtesy "inspired by Elevate" credit; tiles go to R2 (§M5); route requests must stay polite toward brouter.de.
 3. **Desktop only for now.** Skip the PWA/offline phase and client-side routing; no touch/mobile layout work.
-4. **Labels: both languages.** Primary line is the Slovenian `name`; a second smaller line shows `name_en` when it exists and differs. Peaks add `ele`. Implement as a MapLibre `format` expression over `name` and `name_en` (OMT carries both) in M1.
+4. **Labels: both languages.** Primary line is the Slovenian `name`; a second smaller line shows `name_en` when it exists and differs. Peaks add `ele`. Implement as a MapLibre `format` expression in M1. **Correction from M0 [V]:** stock tilemaker writes the OSM `name` only to `name:latin` (no `name`, no `name_en`). Set `additional_languages = { "en" }` in `process.lua` to get `name:en`, then format over `name:latin` + `name:en`.
 
 ---
 
@@ -19,7 +19,7 @@ Legend for facts: **[V]** = verified by me today (curl/fetch, output checked). *
 
 | Concern | Choice | Why |
 |---|---|---|
-| Vector tiles | **tilemaker 3.x** (Arch `extra`) with its bundled OpenMapTiles config, extended in Lua. Output is a single `.pmtiles`. | One binary, no JVM, native `.pmtiles` output. Its Lua API supports route relations (`relation_scan_function`, `NextRelation`, `FindInRelation`) [S: tilemaker docs/RELATIONS.md]. The bundled OMT config means existing OMT styles work on day one. Planetiler would also work, but its YAML schema has no relation support, so you would have to write a Java profile. |
+| Vector tiles | **tilemaker 3.x** (AUR only, so run via Docker `ghcr.io/systemed/tilemaker:master` [V M0]) with its bundled OpenMapTiles config, extended in Lua. Output is a single `.pmtiles`. | One binary, no JVM, native `.pmtiles` output. Its Lua API supports route relations (`relation_scan_function`, `NextRelation`, `FindInRelation`) [S: tilemaker docs/RELATIONS.md]. The bundled OMT config means existing OMT styles work on day one. Planetiler would also work, but its YAML schema has no relation support, so you would have to write a Java profile. |
 | Schema base | **OpenMapTiles (OMT)**, plus extra attributes and two extra layers | The OMT `transportation` layer has `mtb_scale` and `surface` but **no `sac_scale`, `trail_visibility` or hiking route relations** [V: openmaptiles transportation.yaml]. Add those yourself. OMT has the most ready-made styles. Shortbread is the cleaner alternative, but has fewer hiking-ready styles. |
 | Starter style | **OSM Liberty** (BSD style JSON, OMT schema) [V: LICENSE.md]. Restyle colours toward Elevate. | Permissive, OMT-native and small. Reference for Lua tricks: `hikeratlas/basemap` (Apache-2.0, tilemaker-based hiking basemap) [V]. |
 | DEM / hillshade / contours | **Mapterhorn** Terrarium WebP tiles. Slovenia data is **ARSO DMR, 1 m source, CC BY 4.0**. Contours are generated in the browser by **maplibre-contour**. | [V] `tiles.mapterhorn.com` answers with `access-control-allow-origin: *`. `planet.pmtiles` covers z0–12. The regional archive `6-34-22.pmtiles` covers z13–17 over bbox 11.25,45.09–16.88,48.92, so it contains all of Slovenia. Contours need no storage and no build step. |
@@ -62,7 +62,7 @@ Data flow at run time: MapLibre requests byte ranges from `map.pmtiles` and `dem
 
 | Tool | Version | License | Arch source |
 |---|---|---|---|
-| tilemaker | v3.2.0 | FTWPL/BSD-ish (check) | `extra` [V pacman -Si works] |
+| tilemaker | v3.2.0 | FTWPL/BSD-ish (check) | **not in `extra`** (AUR only) [V M0]; used via Docker `ghcr.io/systemed/tilemaker:master` |
 | go-pmtiles CLI | v1.31.2 | BSD-3 | GitHub release binary (not in repos) |
 | MapLibre GL JS | 6.21.0 | BSD-3 | npm |
 | pmtiles (JS) | 4.5.0 | BSD-3 | npm |
@@ -83,6 +83,18 @@ Data flow at run time: MapLibre requests byte ranges from `map.pmtiles` and `dem
 - Download the region PBF and build it with **stock** tilemaker OMT config (`config-openmaptiles.json` + `process-openmaptiles.lua`).
 - Vite app with `pmtiles` protocol registered, OSM Liberty style pointed at `pmtiles://./tiles/map.pmtiles`.
 - **Accept:** `pmtiles show data/out/map.pmtiles` lists the OMT layers at z0–14. The map renders Ljubljana and Triglav at z14 with labels. DevTools shows `206 Partial Content` for the tile requests. Note the file size here; it replaces the estimate in §5.
+
+**M0 results (2026-12-06) [V]:**
+- `make tiles` (Docker tilemaker 3.2.0, stock OMT config, `--store`) builds Slovenia in **31 s**. `map.pmtiles` = **261 MB (249 MiB)**, 13,279 addressed tiles, 16 OMT layers at z0–14 (`mountain_peak` from z11, `poi` z12+, `building` z13+, `housenumber` z14).
+- Vite dev and `vite preview` both answer `206` with `Content-Range` for `/tiles/map.pmtiles` (served through the `web/public/tiles → ../../data/out` symlink).
+- Headless Chromium: Ljubljana at z14 shows streets, POIs and labels with č/š/ž. Triglav at z14 shows "Triglav 2864 m" and the surrounding peaks.
+- Deviations from the plan:
+  - tilemaker needs the coastline and Natural Earth shapefiles. `scripts/get-shapefiles.sh` puts them in gitignored `data/shp/`, not `tiles/shp/`; the water polygons alone are ~900 MB unzipped.
+  - Labels: OSM Liberty reads `{name}`/`{name_en}`, but stock tilemaker only writes `name:latin`. The M0 style reads `name:latin` instead.
+  - OSM Liberty has no `mountain_peak` layer, so M0 adds a minimal peak label layer (name + `ele`).
+  - MapLibre 6 loads `maplibre-gl-worker.mjs` relative to its own module. Vite's dep pre-bundling breaks that, so `main.ts` passes the worker in with `setWorkerUrl(… ?url)`.
+  - Sprites and glyphs still come from maputnik.github.io / orangemug.github.io; M1 self-hosts them.
+  - `vite build` copies `public/tiles` (the whole archive) into `dist/`; M5 has to exclude it.
 
 ### M1: base hiking style (≈2–3 days)
 - Fork OSM Liberty into `style/src/`. Strip urban clutter. Set Elevate-like base colours (pale landuse, light green forest, strong water blue, grey rock/scree, glacier).
@@ -203,7 +215,7 @@ curl -s -r 0-126 -o /dev/null -w '%{http_code}\n' http://localhost:5173/tiles/ma
 ```
 
 **Size estimates for Slovenia** ([A] unless noted; re-measure in M0):
-- `map.pmtiles` z0–14: **300–600 MB** with stock OMT. The SI building and address imports dominate. Dropping `housenumber` and z13 buildings should give about 200–400 MB. Hiking additions add <5 %.
+- `map.pmtiles` z0–14: **measured 261 MB (249 MiB) with stock OMT [V M0]** (estimate was 300–600 MB). The SI building and address imports dominate. Dropping `housenumber` and z13 buildings should give about 200–400 MB. Hiking additions add <5 %.
 - DEM: z0–12 about **60–120 MB**. z13 adds about 0.4 GB, z14 about 1.5–2 GB. The basis is one z12 Mapterhorn tile = 131 KB [V], and 512 px tiles over the bbox. **Recommendation: z≤13** (overzoom is fine for hillshade; maplibre-contour at z13 gives clean 10–20 m contours), or z≤12 for the PWA download.
 - Contours: 0 bytes (client-generated).
 - Build: tilemaker on SI needs a few minutes and a few GB of RAM [A]. Use `--store /tmp/...` if RAM is low.

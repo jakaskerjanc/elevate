@@ -1,0 +1,6 @@
+# build inputs/outputs (large)
+data/
+
+# web
+web/node_modules/
+web/dist/
