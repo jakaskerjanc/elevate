@@ -17,6 +17,7 @@ and two Rust tools: `cargo install spreet build_pbf_glyphs`.
 make install        # npm ci in web/ and style/
 make tiles          # downloads Slovenia + shapefiles into data/, builds data/out/map.pmtiles (~260 MB)
 make contours       # reads Mapterhorn terrain tiles (~1000 z12 tiles), builds data/out/contours.pmtiles
+make dem            # cuts Slovenia out of Mapterhorn's terrain archive: data/out/dem.pmtiles (~140 MB, hillshade)
 make dev            # builds glyphs, sprites and style.json, then serves http://localhost:5173
 ```
 
@@ -32,6 +33,7 @@ The style is generated: edit `style/src/*.ts`, never `web/public/style.json`.
 | `style/src/transport.ts` | roads, tracks, paths, railways, aerialways |
 | `style/src/routes.ts` | marked hiking routes (iwn/nwn/rwn/lwn) and their refs |
 | `style/src/contours.ts`, `terrain.ts` | contour lines and labels; cliffs, ridges |
+| `style/src/hillshade.ts` | hillshading from `dem.pmtiles` (not in Elevate; hidden by `make compare`) |
 | `style/src/buildings.ts`, `boundaries.ts` | buildings, borders |
 | `style/src/labels.ts` | places, peaks, POIs, road and water names |
 

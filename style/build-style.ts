@@ -12,6 +12,7 @@ import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
 import { labels } from "./src/labels.ts";
 import { routeLabels, routes } from "./src/routes.ts";
 import { usedImages } from "./src/sprites.ts";
+import { DEM, demSource, hillshade } from "./src/hillshade.ts";
 import { terrainLines, terrainSymbols } from "./src/terrain.ts";
 import { transport } from "./src/transport.ts";
 import { SOURCE } from "./src/util.ts";
@@ -45,10 +46,11 @@ const style: StyleSpecification = {
       attribution:
         'Contours: <a href="https://mapterhorn.com">Mapterhorn</a>; ARSO (CC BY 4.0); Copernicus GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA',
     },
+    [DEM]: demSource,
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...routes, ...terrainSymbols, ...contourLabels, ...routeLabels, ...labels],
+  layers: [...base, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...routes, ...terrainSymbols, ...contourLabels, ...routeLabels, ...labels],
 };
 
 const ids = new Set<string>();

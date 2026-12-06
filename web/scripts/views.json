@@ -1,4 +1,5 @@
 {
+  "hideLayers": ["hillshade"],
   "zooms": [11, 13, 15],
   "viewport": { "width": 1200, "height": 800 },
   "views": [

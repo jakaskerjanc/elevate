@@ -1,8 +1,10 @@
 // Renders the test views from views.json with headless Chromium and writes a side-by-side
 // sheet against reference screenshots.
 //
-//   node scripts/compare.ts [view-id ...]
+//   node scripts/compare.ts [--all-layers] [view-id ...]
 //
+// Layers listed in views.json "hideLayers" (hillshade: the Elevate references have none) are
+// hidden while rendering, unless --all-layers is given.
 // Output: data/compare/ours/<id>-z<zoom>.png, data/compare/index.html, and for every view
 // with a reference: data/compare/diff/<id>-z<zoom>.png and a score in data/compare/scores.json.
 // References (optional, never committed): data/ref/<id>-z<zoom>.png, same viewport size;
@@ -26,6 +28,7 @@ interface View {
 }
 interface Views {
   zooms: number[];
+  hideLayers?: string[];
   viewport: { width: number; height: number };
   views: View[];
 }
@@ -37,7 +40,9 @@ const diffDir = path.join(dataDir, "compare/diff");
 const refDir = path.join(dataDir, "ref");
 const config: Views = JSON.parse(readFileSync(path.join(import.meta.dirname, "views.json"), "utf8"));
 
-const only = process.argv.slice(2);
+const args = process.argv.slice(2);
+const allLayers = args.includes("--all-layers");
+const only = args.filter((a) => !a.startsWith("--"));
 const views = only.length ? config.views.filter((v) => only.includes(v.id)) : config.views;
 if (!views.length) throw new Error(`no views match ${only.join(", ")}`);
 mkdirSync(oursDir, { recursive: true });
@@ -76,6 +81,9 @@ try {
   await page.waitForFunction(() => window.potkaMap?.loaded(), null, { timeout: 30_000 });
   // The references are bare map images: hide zoom buttons, scale bar and attribution.
   await page.addStyleTag({ content: ".maplibregl-control-container { display: none !important; }" });
+  if (!allLayers) {
+    await page.evaluate((ids) => ids.forEach((id) => window.potkaMap!.setLayoutProperty(id, "visibility", "none")), config.hideLayers ?? []);
+  }
   // Collect MapLibre errors ourselves (a listener also stops MapLibre logging them to the console).
   // Tile load errors are warnings: MapLibre 6 workers occasionally hand a pmtiles:// URL to plain
   // fetch() ("Failed to fetch"); the area still renders from neighbouring zooms. See PLAN.md M1.

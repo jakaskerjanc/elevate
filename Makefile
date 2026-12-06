@@ -10,6 +10,8 @@ SHP  := data/shp/coastline/water_polygons.shp
 MAP  := data/out/map.pmtiles
 CONTOUR_SHP := data/dem/contours-10.shp
 CONTOURS    := data/out/contours.pmtiles
+DEM         := data/out/dem.pmtiles
+MAPTERHORN  ?= https://download.mapterhorn.com/planet.pmtiles
 
 PUBLIC  := web/public
 FONTS   := $(addprefix data/fonts/,LiberationSans-Regular.ttf LiberationSans-Bold.ttf LiberationSans-Italic.ttf LiberationSans-BoldItalic.ttf LiberationSerif-Italic.ttf LiberationSerif-BoldItalic.ttf)
@@ -18,9 +20,9 @@ SPRITE_SRC := data/sprite-src
 SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 
-.PHONY: all pbf shp tiles contours show install web-install style-install assets glyphs sprites style dev compare ref-server ref clean-tiles
+.PHONY: all pbf shp tiles contours dem show install web-install style-install assets glyphs sprites style dev compare ref-server ref clean-tiles
 
-all: tiles contours assets
+all: tiles contours dem assets
 
 pbf: $(PBF)
 $(PBF):
@@ -56,6 +58,14 @@ $(CONTOURS): $(PBF) $(CONTOUR_SHP) tiles/contours.json tiles/contours.lua
 		--config /work/tiles/contours.json --process /work/tiles/contours.lua \
 		--bbox $(BBOX) --store /work/data/tmp
 	rm -rf data/tmp
+
+# Terrain for hillshading (and later GPX elevations): the region cut out of Mapterhorn's
+# planet archive, z0-12 Terrarium WebP, 512 px tiles (~13 m cells in Slovenia, ARSO lidar).
+# Range requests only (~50), ~140 MB.
+dem: $(DEM)
+$(DEM):
+	mkdir -p data/out
+	pmtiles extract $(MAPTERHORN) $@ --bbox=$(BBOX) --maxzoom=12
 
 show: $(MAP)
 	pmtiles show $(MAP)
@@ -96,7 +106,7 @@ dev: assets
 
 # Renders the test views (web/scripts/views.json) into data/compare/ and writes a
 # side-by-side sheet, difference images and scores against the images in data/ref/.
-compare: assets $(MAP) $(CONTOURS)
+compare: assets $(MAP) $(CONTOURS) $(DEM)
 	cd web && node scripts/compare.ts
 
 # Private Elevate reference: `make ref-server` (foreground; downloads mapsforgesrv, the

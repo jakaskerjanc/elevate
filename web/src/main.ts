@@ -1,5 +1,5 @@
 import * as maplibregl from "maplibre-gl";
-import type { StyleSpecification, VectorSourceSpecification } from "maplibre-gl";
+import type { StyleSpecification } from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -19,9 +19,9 @@ function resolveRelativeUrls(style: StyleSpecification): StyleSpecification {
   const dir = new URL(".", document.baseURI).href;
   const absolute = (url: string) => (/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : dir + url);
   for (const source of Object.values(style.sources)) {
-    const vector = source as VectorSourceSpecification;
-    if (vector.url?.startsWith("pmtiles://")) {
-      vector.url = `pmtiles://${absolute(vector.url.slice("pmtiles://".length))}`;
+    const s = source as { url?: string };
+    if (s.url?.startsWith("pmtiles://")) {
+      s.url = `pmtiles://${absolute(s.url.slice("pmtiles://".length))}`;
     }
   }
   if (typeof style.sprite === "string") style.sprite = absolute(style.sprite);
