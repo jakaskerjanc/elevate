@@ -1,0 +1,96 @@
+// Routing engines behind one function type, so the planner does not care who computes a leg.
+// BRouter (brouter.de by default) is the primary engine; a straight line is the off-trail
+// mode and the fallback when routing fails.
+import { densify, distance, type LngLat } from "./geo.ts";
+import { tagsPerCoordinate } from "./waytype.ts";
+
+export interface Leg {
+  /** [lng, lat] or [lng, lat, ele] from the engine. */
+  coords: number[][];
+  distance_m: number;
+  engine: string;
+  /** False for straight lines, whether chosen or a fallback after an error. */
+  routed: boolean;
+  /** Why routing failed, when this leg is a fallback. */
+  error?: string;
+  /** OSM tags of the segment ending at each coordinate (index 0 unused), when the engine gives them. */
+  tags?: (string | undefined)[];
+}
+
+export interface RouteOpts {
+  profile: string;
+  /** Profile variables, sent as profile:<name>=<value>. */
+  params?: Record<string, string | number>;
+  signal?: AbortSignal;
+}
+
+export type Router = (from: LngLat, to: LngLat, opts: RouteOpts) => Promise<Leg>;
+
+export const BROUTER_URL = "https://brouter.de/brouter";
+const TIMEOUT_MS = 8000;
+
+/** Straight line, densified every 25 m so the profile can sample the DEM along it. */
+export const straightRouter: Router = async (from, to) => ({
+  coords: densify(from, to, 25),
+  distance_m: distance(from, to),
+  engine: "straight",
+  routed: false,
+});
+
+export function brouterRouter(base = BROUTER_URL, fetchFn: typeof fetch = (...a) => fetch(...a)): Router {
+  return async (from, to, { profile, params, signal }) => {
+    const vars = Object.entries(params ?? {}).map(([k, v]) => `&profile:${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+    const url =
+      `${base}?lonlats=${from[0].toFixed(6)},${from[1].toFixed(6)}|${to[0].toFixed(6)},${to[1].toFixed(6)}` +
+      `&profile=${encodeURIComponent(profile)}&alternativeidx=0&format=geojson${vars.join("")}`;
+    const timeout = AbortSignal.timeout(TIMEOUT_MS);
+    const res = await fetchFn(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`BRouter ${res.status}: ${text.trim().slice(0, 200) || res.statusText}`);
+    let json: { features?: { geometry?: { coordinates?: number[][] }; properties?: Record<string, unknown> }[] };
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`BRouter: ${text.trim().slice(0, 200) || "not JSON"}`);
+    }
+    const feature = json.features?.[0];
+    const coords = feature?.geometry?.coordinates;
+    if (!coords?.length) throw new Error("BRouter: no route in the response");
+    const length = Number(feature?.properties?.["track-length"]);
+    const tags = tagsPerCoordinate(coords, feature?.properties?.messages);
+    return { coords, distance_m: Number.isFinite(length) ? length : 0, engine: "brouter", routed: true, tags };
+  };
+}
+
+/**
+ * Wraps a router so that a failure (error or timeout, not a cancel) becomes a straight line
+ * that carries the error message.
+ */
+export function withFallback(router: Router): Router {
+  return async (from, to, opts) => {
+    try {
+      return await router(from, to, opts);
+    } catch (e) {
+      if (opts.signal?.aborted) throw e;
+      const leg = await straightRouter(from, to, opts);
+      return { ...leg, error: e instanceof Error ? (e.name === "TimeoutError" ? "BRouter did not answer in 8 s" : e.message) : String(e) };
+    }
+  };
+}
+
+/** Runs at most `n` routing requests at a time; the rest wait in order. */
+export function limitConcurrency(router: Router, n: number): Router {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async (from, to, opts) => {
+    if (active >= n) await new Promise<void>((resolve) => waiting.push(resolve));
+    active++;
+    try {
+      opts.signal?.throwIfAborted();
+      return await router(from, to, opts);
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
+}

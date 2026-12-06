@@ -21,6 +21,47 @@ make dem            # cuts Slovenia out of Mapterhorn's terrain archive: data/ou
 make dev            # builds glyphs, sprites and style.json, then serves http://localhost:5173
 ```
 
+## Route planner
+
+Click the map to add points; the route between them comes from [BRouter](https://brouter.de)
+(public server, one request per leg, at most 2 at a time). Shift+click adds a straight-line leg
+(off-trail). Drag a point to move it (only its two legs are re-routed); click it for a popup
+with its elevation, a "straight line to here" switch and Delete. Click the route to insert a
+point. Right-click the map for "Start here" / "Finish here". Ctrl+Z / Ctrl+Shift+Z undo and
+redo without new requests.
+
+The side panel shows total distance, walking time, elevation gain and loss, and distance
+uphill and downhill (50 m steps that climb or drop at least 2 %), then the elevation chart.
+The chart and the legend under it are coloured by the kind of way, as on the map (T1 orange,
+T2 blue, T3 red, T4+ black, path, track, road), from the OSM tags BRouter returns per segment.
+
+- One routing profile, BRouter's `hiking-mountain`, with two settings in the panel:
+  **Difficulty** T1…T6, the hardest trail grade the route may use (`SAC_scale_limit`; T6 is
+  the default, so nothing is ruled out, and easier trails are still preferred), and **Reduce
+  climbing** (`consider_elevation=1`,
+  which routes like BRouter's plain hiking profile). Off-trail sections are per point
+  (Shift+click, or the popup's straight-line switch).
+- Elevations come from `dem.pmtiles` (the hillshade's DEM) for every point, so routes and
+  imported tracks get the same profile. Time is DIN 33466 (4 km/h, 300 m/h up, 500 m/h down).
+- GPX ↓ exports a track with elevations and the waypoints; GPX ↑ shows a track and its
+  profile, and "Use as route" turns it into about 20 waypoints and routes them.
+- The plan lives in the URL (`#map=…&r=<polyline>&d=<limit>&c=1&s=<straight legs>`)
+  and in localStorage. Opening a route zooms to it, unless the link's own map position
+  already shows part of it. `?brouter=<url>` uses another BRouter server.
+- The route is a purple dashed line, each dash with a thin white edge; the trail colour
+  underneath shows through the gaps. Straight legs are purple dots. A leg that cannot be routed (BRouter error, 8 s
+  timeout, unreachable) is drawn as a red dotted straight line and the panel says why; it is retried on the next edit.
+
+The (i) button under the zoom controls opens an info panel on the right (closed by default):
+legend of trail grades T1–T6, trail visibility dashes, marked hiking routes and the route
+line, and a short explanation of routing, difficulty, reduce climbing, times and elevations
+(`web/src/info.ts`).
+
+Code: `web/src/route/` (`plan.ts` state and undo, `router.ts` engines, `planner.ts` map and
+leg cache, `elevation.ts` DEM sampling, `profile.ts` chart, `waytype.ts` way kinds and colours, `icons.ts`, `gpx.ts`,
+`index.ts` panel).
+`make test` runs the unit tests; `make check-route` runs the end-to-end check.
+
 ## Style
 
 The style is generated: edit `style/src/*.ts`, never `web/public/style.json`.

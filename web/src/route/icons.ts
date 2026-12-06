@@ -1,0 +1,29 @@
+// Line icons for the route UI (24 × 24, drawn in currentColor), one set for panel, popup and menu.
+
+const paths = {
+  distance: '<path d="M3 12h17M16 8l4 4-4 4"/><path d="M3 8v8"/>',
+  time: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 2.2M9.5 3h5M12 3v3M18.5 6.5l1.5-1.5"/>',
+  gain: '<path d="M2 20l6-9 3.5 5 2.5-3.5L18 20z"/><path d="M19 11V3M16 6l3-3 3 3"/>',
+  loss: '<path d="M2 20l6-9 3.5 5 2.5-3.5L18 20z"/><path d="M19 3v8M16 8l3 3 3-3"/>',
+  uphill: '<path d="M3 19h18V8z" fill="currentColor" fill-opacity=".18"/><path d="M3 19 21 8"/>',
+  downhill: '<path d="M3 8v11h18z" fill="currentColor" fill-opacity=".18"/><path d="M3 8l18 11"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  reverse: '<path d="M7 3 3 7l4 4M3 7h13M17 21l4-4-4-4M21 17H8"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  start: '<circle cx="12" cy="12" r="8"/><path d="M10 8.5 15.5 12 10 15.5z" fill="currentColor"/>',
+  finish: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5" fill="currentColor" fill-opacity=".18"/>',
+  straight: '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5l11-11" stroke-dasharray="2.5 2.5"/>',
+  route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
+  warning: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+} as const;
+
+export type IconName = keyof typeof paths;
+
+export function icon(name: IconName, size = 18): string {
+  return `<svg class="potka-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
+}

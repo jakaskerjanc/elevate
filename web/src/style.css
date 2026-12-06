@@ -4,3 +4,406 @@ body,
   margin: 0;
   height: 100%;
 }
+
+/* ---- design tokens: one look for the panel, popups, menus and map controls */
+:root {
+  --potka-font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  --potka-text: #1f2328;
+  --potka-muted: #6b717a;
+  --potka-line: #e4e6ea;
+  --potka-surface: #ffffff;
+  --potka-subtle: #f4f5f7;
+  --potka-hover: #eceef1;
+  /* the planned route on the map and its waypoint markers; nothing else is purple */
+  --potka-route: #b000d6;
+  /* selected states, switches, focus rings: neutral, so the panel stays calm */
+  --potka-accent: #3a4048;
+  --potka-start: #2e7d32;
+  --potka-end: #c62828;
+  --potka-danger: #c62828;
+  --potka-warn-bg: #fff4e5;
+  --potka-warn: #8a4b00;
+  --potka-radius: 10px;
+  --potka-radius-sm: 7px;
+  --potka-shadow: 0 2px 10px rgba(16, 24, 40, 0.14), 0 0 0 1px rgba(16, 24, 40, 0.06);
+}
+
+.potka-icon { flex: none; display: block; }
+.potka-card [hidden],
+.potka-card[hidden] { display: none !important; }
+
+/* ---- cards: panel, popup, context menu */
+.potka-card {
+  background: var(--potka-surface);
+  color: var(--potka-text);
+  font: var(--potka-font);
+  border-radius: var(--potka-radius);
+  box-shadow: var(--potka-shadow);
+}
+
+/* ---- buttons */
+.potka-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--potka-line);
+  border-radius: var(--potka-radius-sm);
+  background: var(--potka-surface);
+  color: var(--potka-text);
+  font: 500 13px/1 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+.potka-btn:hover:not(:disabled) { background: var(--potka-hover); }
+.potka-btn:disabled { opacity: 0.45; cursor: default; }
+.potka-btn-danger { color: var(--potka-danger); }
+.potka-btn-danger:hover:not(:disabled) { background: #fdecec; border-color: #f3c2c2; }
+
+.potka-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--potka-radius-sm);
+  background: transparent;
+  color: var(--potka-text);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.potka-icon-btn:hover:not(:disabled) { background: var(--potka-hover); }
+.potka-icon-btn:disabled { opacity: 0.3; cursor: default; }
+.potka-btn:focus-visible,
+.potka-icon-btn:focus-visible,
+.potka-menu button:focus-visible {
+  outline: 2px solid var(--potka-accent);
+  outline-offset: 1px;
+}
+
+/* ---- side panel */
+.potka-panel {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  width: 340px;
+  max-height: calc(100% - 50px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 12px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.potka-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.potka-panel-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.potka-panel-head h1 .potka-icon { color: var(--potka-route); }
+.potka-toolbar { display: flex; align-items: center; gap: 2px; }
+.potka-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--potka-line); }
+
+.potka-difficulty { display: flex; flex-direction: column; gap: 8px; }
+.potka-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.potka-field-head span { font-size: 11.5px; color: var(--potka-muted); }
+.potka-field-head small { font-size: 11.5px; color: var(--potka-text); }
+
+/* Segmented T1-T6 control; each grade underlined in the colour its trails have on the map. */
+.potka-seg {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--potka-radius-sm);
+  background: var(--potka-subtle);
+}
+.potka-seg button {
+  position: relative;
+  height: 30px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--potka-muted);
+  font: 600 12.5px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.potka-seg button::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--grade);
+  opacity: 0.55;
+}
+.potka-seg button:hover { background: var(--potka-hover); color: var(--potka-text); }
+.potka-seg button[aria-pressed="true"] {
+  background: var(--potka-surface);
+  color: var(--potka-text);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18);
+}
+.potka-seg button[aria-pressed="true"]::after { opacity: 1; }
+.potka-seg button:focus-visible { outline: 2px solid var(--potka-accent); outline-offset: 1px; }
+
+.potka-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--potka-radius-sm);
+  background: var(--potka-subtle);
+  color: var(--potka-muted);
+}
+
+.potka-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+.potka-stat { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.potka-stat .potka-icon { color: var(--potka-muted); }
+.potka-stat small { display: block; font-size: 11.5px; color: var(--potka-muted); white-space: nowrap; }
+.potka-stat b { display: block; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.potka-busy { display: flex; align-items: center; gap: 8px; color: var(--potka-muted); font-size: 12px; }
+.potka-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--potka-line);
+  border-top-color: var(--potka-accent);
+  border-radius: 50%;
+  animation: potka-spin 0.8s linear infinite;
+}
+@keyframes potka-spin { to { transform: rotate(360deg); } }
+
+.potka-chart { border-top: 1px solid var(--potka-line); padding-top: 10px; }
+
+.potka-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--potka-muted); }
+.potka-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.potka-legend i { width: 14px; height: 4px; border-radius: 2px; }
+.potka-legend b { color: var(--potka-text); font-weight: 600; }
+
+.potka-alert {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--potka-radius-sm);
+  background: var(--potka-warn-bg);
+  color: var(--potka-warn);
+  font-size: 12px;
+}
+.potka-alert .potka-icon { margin-top: 1px; }
+
+.potka-import {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px 8px 10px;
+  border-radius: var(--potka-radius-sm);
+  background: #eef3ff;
+  border-left: 3px solid #1e4fd8;
+}
+.potka-import > div { flex: 1; min-width: 0; }
+.potka-import small { display: block; font-size: 11px; color: var(--potka-muted); }
+.potka-import b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.potka-hint { margin: 0; font-size: 11.5px; color: var(--potka-muted); }
+
+/* ---- elevation chart (inside the panel) */
+.potka-profile { position: relative; height: 130px; }
+.potka-profile svg { width: 100%; height: 100%; display: block; font: 10.5px system-ui, sans-serif; cursor: crosshair; }
+.potka-profile .grid { stroke: var(--potka-line); }
+.potka-profile .axis { fill: var(--potka-muted); }
+.potka-profile .area { fill-opacity: 0.16; }
+.potka-profile .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.potka-profile .cursor { stroke: var(--potka-text); stroke-dasharray: 3 2; }
+.potka-profile .dot { fill: #fff; stroke: var(--potka-text); stroke-width: 2; }
+.potka-profile .tip { fill: var(--potka-text); font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+
+/* ---- waypoints */
+.potka-wp {
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  background: var(--potka-route);
+  color: #fff;
+  font: 700 11px/18px system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.potka-wp:hover { filter: brightness(1.12); }
+.potka-wp-start { background: var(--potka-start); }
+.potka-wp-end { background: var(--potka-end); }
+.potka-wp-via { width: 18px; height: 18px; line-height: 14px; font-size: 9.5px; }
+.potka-hover {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--potka-text);
+  pointer-events: none;
+}
+
+.potka-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--potka-route);
+  color: #fff;
+  font: 700 11px/1 system-ui, sans-serif;
+}
+.potka-badge-start { background: var(--potka-start); }
+.potka-badge-end { background: var(--potka-end); }
+
+/* ---- waypoint popup */
+.potka-popup .maplibregl-popup-content {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: var(--potka-radius);
+}
+.potka-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.potka-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.potka-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--potka-surface); }
+.potka-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.potka-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.potka-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--potka-surface); }
+.potka-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--potka-surface); }
+.potka-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--potka-surface); }
+.potka-pop { display: flex; flex-direction: column; gap: 8px; min-width: 220px; padding: 12px; }
+.potka-pop-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.potka-pop-meta { color: var(--potka-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.potka-pop-actions { display: flex; }
+.potka-pop-actions .potka-btn { flex: 1; }
+
+/* ---- switch */
+.potka-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.potka-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.potka-switch span {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: #c9cdd3;
+  transition: background 0.15s;
+}
+.potka-switch span::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+.potka-switch input:checked + span { background: var(--potka-accent); }
+.potka-switch input:checked + span::after { transform: translateX(12px); }
+.potka-switch input:focus-visible + span { outline: 2px solid var(--potka-accent); outline-offset: 1px; }
+
+/* ---- right-click menu */
+.potka-menu {
+  position: absolute;
+  z-index: 5;
+  min-width: 170px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+}
+.potka-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--potka-radius-sm);
+  background: none;
+  color: var(--potka-text);
+  font: 500 13px/1 system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.potka-menu button:hover { background: var(--potka-hover); }
+.potka-menu button[data-act="start"] .potka-icon { color: var(--potka-start); }
+.potka-menu button[data-act="finish"] .potka-icon { color: var(--potka-end); }
+
+/* ---- info panel (right) */
+.potka-info {
+  left: auto;
+  right: 52px;
+  width: 330px;
+  gap: 4px;
+}
+.potka-info section { padding-top: 10px; border-top: 1px solid var(--potka-line); }
+.potka-info .potka-panel-head { padding-bottom: 6px; }
+.potka-info h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.potka-info section h2:not(:first-child) { margin-top: 12px; }
+.potka-info p { margin: 0 0 8px; color: var(--potka-muted); font-size: 12px; }
+.potka-info p b { color: var(--potka-text); font-weight: 600; }
+.potka-info a { color: inherit; }
+.potka-legend-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.potka-legend-list li { display: flex; align-items: flex-start; gap: 10px; }
+.potka-legend-list b { display: block; font-size: 12.5px; font-weight: 600; }
+.potka-legend-list span:not(.potka-badge):not(.potka-swatch) { display: block; font-size: 11.5px; color: var(--potka-muted); }
+.potka-swatch { flex: none; display: block; width: 48px; height: 14px; margin-top: 1px; }
+.potka-markers { display: flex; gap: 3px; height: auto; }
+.potka-markers .potka-badge { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; border-radius: 8px; }
+.potka-muted { font-style: italic; }
+.maplibregl-ctrl-group .potka-info-btn { display: flex; align-items: center; justify-content: center; color: var(--potka-text); }
+.maplibregl-ctrl-group .potka-info-btn[aria-expanded="true"] { background: var(--potka-hover); }
+
+/* ---- MapLibre controls in the same style */
+.maplibregl-ctrl-group:not(:empty) {
+  border-radius: var(--potka-radius-sm);
+  box-shadow: var(--potka-shadow);
+  overflow: hidden;
+}
+.maplibregl-ctrl-group button { width: 32px; height: 32px; }
+.maplibregl-ctrl-group button + button { border-top-color: var(--potka-line); }
+.maplibregl-ctrl-scale {
+  border-color: var(--potka-muted);
+  color: var(--potka-text);
+  background: rgba(255, 255, 255, 0.85);
+  font: 11px system-ui, sans-serif;
+}
+
+@media (max-width: 600px) {
+  .potka-info {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+    right: 52px;
+    width: auto;
+    max-height: 60%;
+    z-index: 3;
+  }
+  .potka-panel:not(.potka-info) {
+    top: auto;
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 55%;
+  }
+}
+.potka-info .potka-panel-head h1 .potka-icon { color: var(--potka-muted); }

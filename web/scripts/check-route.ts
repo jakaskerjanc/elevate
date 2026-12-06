@@ -1,0 +1,312 @@
+// End-to-end check of the route planner (PLAN.md M4 acceptance) in headless Chromium, against
+// the public BRouter server: about 10 routing requests per run.
+//
+//   node scripts/check-route.ts
+//
+// 0. The info panel (legend, how routing works) is closed at start; (i) opens it, Esc closes it.
+// 1. Sets the trail limit to T4 (Triglav's summit ridge), clicks 6 waypoints of a Triglav loop;
+//    all legs must be routed within 3 s.
+// 2. Drags the middle waypoint: exactly 2 requests.
+// 3. Undo/redo (Ctrl+Z, Ctrl+Shift+Z) back to the start and forward again: 0 requests.
+// 3b. Click on the route inserts a waypoint (2 requests); clicking that waypoint opens a popup
+//     whose "Delete point" removes it again, restoring the earlier leg from the cache (0 requests).
+// 3c. Right-click menu: "Start here" and "Finish here" each move one end (1 request each).
+// 3d. The panel shows the six totals, the elevation chart and the legend of way kinds.
+// 3e. The chart's hover point on the map goes away when the route is undone to nothing.
+// 3f. "Reduce climbing" re-routes with consider_elevation=1 (5 requests); undo is free.
+// 4. Exports GPX: distance within 1 % of the panel's, elevations on every point.
+// 5. Imports that GPX: same distance (±1 %) and ascent (±10 %).
+// 6. Reloads without the map position (must open zoomed to the route) and with an unreachable
+//    BRouter (?brouter=): every leg falls back to a straight line
+//    and the panel says so.
+// Writes data/route-check/{route.png,potka.gpx}. Exits 1 on any failure.
+// Env: CHROMIUM (default /usr/bin/chromium).
+import { mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { chromium, type Page } from "playwright-core";
+import { createServer } from "vite";
+
+const webDir = path.resolve(import.meta.dirname, "..");
+const outDir = path.resolve(webDir, "../data/route-check");
+mkdirSync(outDir, { recursive: true });
+
+// Rudno polje → Vodnikov dom → Kredarica → Triglav → Dom Planika → Konjščica (approximate;
+// BRouter snaps each to the nearest path).
+const LOOP: [number, number][] = [
+  [13.9386, 46.3519],
+  [13.8889, 46.3561],
+  [13.8494, 46.3787],
+  [13.8367, 46.3783],
+  [13.8447, 46.3715],
+  [13.8985, 46.3445],
+];
+
+const failures: string[] = [];
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+const server = await createServer({ root: webDir, logLevel: "error", server: { port: 5198 } });
+await server.listen();
+const origin = server.resolvedUrls!.local[0].replace(/\/$/, "");
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+interface Summary {
+  distance: number;
+  ascent: number;
+  descent: number;
+  pending: number;
+  failed: string[];
+  points: number;
+}
+
+try {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  const brouter: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && !m.text().includes("Failed to fetch") && errors.push(m.text()));
+  page.on("request", (r) => r.url().includes("brouter") && brouter.push(r.url()));
+
+  await page.goto(`${origin}/#map=12.2/46.365/13.875`);
+  await page.waitForFunction(() => window.potkaRoute && window.potkaMap?.loaded(), null, { timeout: 30_000 });
+  await idle(page);
+
+  // 0. Info panel: closed at start, the (i) control opens it, Escape closes it.
+  const info = page.locator(".potka-info");
+  check(await info.isHidden(), "info panel hidden at start");
+  await page.click(".potka-info-btn");
+  check(await info.isVisible() && (await info.textContent())!.includes("T4 alpine hiking"), "the (i) button opens the legend");
+  await page.keyboard.press("Escape");
+  check(await info.isHidden(), "Escape closes it");
+
+  // 1. T4 limit, then six clicks.
+  await page.click('[data-sac="4"]');
+  check((await page.getAttribute('[data-sac="4"]', "aria-pressed")) === "true", "T4 selected in the difficulty control");
+  const t0 = Date.now();
+  for (const p of LOOP) {
+    const xy = await page.evaluate((p) => window.potkaMap!.project(p), p);
+    await page.mouse.click(xy.x, xy.y);
+    await page.waitForTimeout(150);
+  }
+  let s = await settled(page);
+  const elapsed = (Date.now() - t0 - LOOP.length * 150) / 1000;
+  check(s.pending === 0 && s.failed.length === 0, `6 waypoints → 5 routed legs (${fmt(s)})`);
+  check(elapsed < 3, `routed in ${elapsed.toFixed(1)} s (< 3 s)`);
+  check(brouter.length === 5, `5 BRouter requests (${brouter.length})`);
+  const original = s;
+
+  // 2. Drag the middle waypoint (index 3).
+  const before = brouter.length;
+  const box = (await page.locator('.potka-wp[data-index="3"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * 4, box.y + box.height / 2 + i * 3);
+  await page.mouse.up();
+  s = await settled(page);
+  check(brouter.length - before === 2, `dragging the middle waypoint → 2 requests (${brouter.length - before})`);
+  const dragged = s;
+
+  // 3. Undo everything, redo everything.
+  const beforeUndo = brouter.length;
+  for (let i = 0; i < 10; i++) await page.keyboard.press("Control+z");
+  const empty = await page.evaluate(() => window.potkaRoute!.plan.waypoints.length);
+  // 7 = the T4 setting and the 6 clicks.
+  for (let i = 0; i < 7; i++) await page.keyboard.press("Control+Shift+z");
+  s = await settled(page);
+  check(empty === 0, "10× undo empties the route");
+  check(Math.abs(s.distance - original.distance) < 1, `7× redo restores the original route (${fmt(s)})`);
+  check(brouter.length === beforeUndo, `undo/redo → 0 requests (${brouter.length - beforeUndo})`);
+  await page.keyboard.press("Control+Shift+z");
+  s = await settled(page);
+  check(Math.abs(s.distance - dragged.distance) < 1 && brouter.length === beforeUndo, "redo of the drag → same route, 0 requests");
+
+  // 3b. Insert on the route line, then remove that point.
+  const ids0 = await page.evaluate(() => window.potkaRoute!.plan.waypoints.map((w) => w.id));
+  const n0 = ids0.length;
+  const d0 = s.distance;
+  const r0 = brouter.length;
+  const mid = await page.evaluate(() => {
+    const s = window.potkaRoute!.summary()!;
+    const i = s.dist.findIndex((d) => d > s.distance * 0.1);
+    return window.potkaMap!.project(s.coords[i] as [number, number]);
+  });
+  await page.mouse.click(mid.x, mid.y);
+  await page.waitForFunction((n) => window.potkaRoute!.plan.waypoints.length === n, n0 + 1);
+  await settled(page);
+  const n1 = await page.evaluate(() => window.potkaRoute!.plan.waypoints.length);
+  check(n1 === n0 + 1 && brouter.length - r0 === 2, `click on the route inserts a waypoint (${n1 - n0} added, ${brouter.length - r0} requests)`);
+  const inserted = await page.evaluate((ids0) => window.potkaRoute!.plan.waypoints.findIndex((w) => !ids0.includes(w.id)), ids0);
+  const r1 = brouter.length;
+  await page.locator(`.potka-wp[data-index="${inserted}"]`).click();
+  const popup = page.locator(".potka-popup");
+  await popup.waitFor();
+  const title = await popup.locator(".potka-pop-head").textContent();
+  check(!!title?.includes(`Waypoint ${inserted}`), `clicking the waypoint opens its popup ("${title?.trim().replace(/\s+/g, " ")}")`);
+  await popup.locator("[data-delete]").click();
+  s = await settled(page);
+  check((await page.evaluate(() => window.potkaRoute!.plan.waypoints.length)) === n0 && Math.abs(s.distance - d0) < 1, "popup's Delete point removes it, same route as before");
+  check(brouter.length === r1, `removal → 0 requests, leg from cache (${brouter.length - r1})`);
+  check(await popup.isHidden(), "the popup closes after deleting");
+
+  // 3c. Right-click menu.
+  for (const [act, label, at] of [["start", "Start here", [13.931, 46.3545]], ["finish", "Finish here", [13.905, 46.341]]] as const) {
+    const r2 = brouter.length;
+    const xy = await page.evaluate((p) => window.potkaMap!.project(p as [number, number]), at);
+    await page.mouse.click(xy.x, xy.y, { button: "right" });
+    const item = page.locator(`.potka-menu [data-act=${act}]`);
+    await item.waitFor();
+    check((await item.textContent())?.trim() === label, `right-click menu offers "${label}"`);
+    await item.click();
+    const t = await settled(page);
+    const ends = await page.evaluate(() => {
+      const w = window.potkaRoute!.plan.waypoints;
+      return { n: w.length, first: w[0].lngLat, last: w[w.length - 1].lngLat };
+    });
+    const end = act === "start" ? ends.first : ends.last;
+    check(
+      ends.n === n0 && Math.abs(end[0] - at[0]) < 5e-4 && Math.abs(end[1] - at[1]) < 5e-4 && brouter.length - r2 === 1 && t.failed.length === 0,
+      `"${label}" moves the ${act} (${ends.n} points, ${brouter.length - r2} request)`,
+    );
+    check(await page.locator(".potka-menu").count() === 0, "the menu closes");
+    await page.keyboard.press("Control+z");
+  }
+  s = await settled(page);
+  check(Math.abs(s.distance - d0) < 1, "undo of both restores the route");
+
+  // 3d. Panel contents.
+  const panel = await page.evaluate(() => ({
+    stats: [...document.querySelectorAll("[data-stat]")].map((e) => `${e.closest(".potka-stat")!.querySelector("small")!.textContent}: ${e.textContent}`),
+    chart: !!document.querySelector(".potka-panel .potka-profile:not([hidden]) svg path.line"),
+    colours: new Set([...document.querySelectorAll(".potka-profile path.line")].map((e) => e.getAttribute("stroke"))).size,
+    legend: document.querySelector("[data-legend]")!.textContent!.trim().replace(/\s+/g, " "),
+  }));
+  check(panel.stats.length === 6 && panel.stats.every((t) => !t.endsWith("–")), `six totals: ${panel.stats.join(", ")}`);
+  check(panel.chart && panel.colours >= 2, `elevation chart in the panel, ${panel.colours} way colours`);
+  check(/T3|T4/.test(panel.legend), `legend: ${panel.legend}`);
+
+  // 3e. The chart's hover dot on the map follows route changes and goes away with the route.
+  const chartBox = (await page.locator(".potka-panel .potka-profile svg").boundingBox())!;
+  await page.mouse.move(chartBox.x + chartBox.width * 0.6, chartBox.y + chartBox.height / 2);
+  check((await page.locator(".potka-hover").count()) === 1, "hovering the chart shows the point on the map");
+  let undos = 0;
+  while ((await page.evaluate(() => window.potkaRoute!.plan.waypoints.length)) > 0 && undos < 20) {
+    await page.keyboard.press("Control+z");
+    undos++;
+  }
+  await page.waitForTimeout(100);
+  check((await page.locator(".potka-hover").count()) === 0, `deleting the route (${undos}× undo, pointer still on the chart) removes the point`);
+  for (let i = 0; i < undos; i++) await page.keyboard.press("Control+Shift+z");
+  await page.mouse.move(chartBox.x + chartBox.width * 0.6, chartBox.y + chartBox.height / 2 + 1);
+  s = await settled(page);
+  check(Math.abs(s.distance - d0) < 1 && (await page.locator(".potka-hover").count()) === 1, "redo restores the route and the point");
+  await page.mouse.move(700, 450);
+  check((await page.locator(".potka-hover").count()) === 0, "leaving the chart removes the point");
+
+  // 3f. "Reduce climbing" re-routes every leg with consider_elevation; undo is free.
+  const r3 = brouter.length;
+  await page.click(".potka-difficulty .potka-switch");
+  await settled(page);
+  const climbReqs = brouter.slice(r3);
+  check(climbReqs.length === 5 && climbReqs.every((u) => u.includes("profile:consider_elevation=1") && u.includes("profile=hiking-mountain")), `"Reduce climbing" → 5 requests with consider_elevation (${climbReqs.length})`);
+  const r4 = brouter.length;
+  await page.keyboard.press("Control+z");
+  s = await settled(page);
+  check(brouter.length === r4 && Math.abs(s.distance - d0) < 1 && !(await page.isChecked("[data-avoid-climb]")), "undo turns it off again, 0 requests");
+
+  // 4. GPX export.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("[data-act=export]")]);
+  const gpxPath = path.join(outDir, "potka.gpx");
+  await download.saveAs(gpxPath);
+  const gpx = readFileSync(gpxPath, "utf8");
+  const pts = [...gpx.matchAll(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)"><ele>([-\d.]+)<\/ele><\/trkpt>/g)].map((m) => m.slice(1).map(Number));
+  const allPts = (gpx.match(/<trkpt /g) ?? []).length;
+  let d = 0;
+  for (let i = 1; i < pts.length; i++) d += haversine(pts[i - 1], pts[i]);
+  check(allPts > 50 && pts.length === allPts, `GPX has ${allPts} track points, all with <ele>`);
+  check(Math.abs(d - s.distance) / s.distance < 0.01, `GPX distance ${(d / 1000).toFixed(2)} km vs panel ${(s.distance / 1000).toFixed(2)} km (±1 %)`);
+  check((gpx.match(/<wpt /g) ?? []).length === 6, "GPX has 6 waypoints");
+
+  // 5. GPX import.
+  await page.setInputFiles("input[type=file]", gpxPath);
+  await page.waitForSelector("[data-import]:not([hidden])");
+  const imp = await page.evaluate(() => {
+    const t = document.querySelector("[data-import-name]")!.textContent!;
+    return t;
+  });
+  const impKm = Number(/· ([\d.]+) km/.exec(imp)?.[1]);
+  const impUp = Number(/↑ (\d+) m/.exec(imp)?.[1]);
+  check(Math.abs(impKm * 1000 - s.distance) / s.distance < 0.01, `imported distance ${impKm} km (±1 %)`);
+  check(Math.abs(impUp - s.ascent) / s.ascent < 0.1, `imported ascent ${impUp} m vs ${Math.round(s.ascent)} m (±10 %)`);
+  await page.click("[data-act=close-import]");
+  check(await page.locator("[data-import]").isHidden(), "closing the import hides it");
+  await page.screenshot({ path: path.join(outDir, "route.png") });
+
+  // 6. Unreachable BRouter: straight-line fallback.
+  // Without the map position: the page must open zoomed to the route.
+  const hashParams = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  hashParams.delete("map");
+  const hash = `#${hashParams}`;
+  await page.close(); // one WebGL page at a time: software rendering is slow
+  const p2 = await context.newPage();
+  p2.on("pageerror", (e) => errors.push(e.message));
+  await p2.goto(`${origin}/?brouter=http://127.0.0.1:9/brouter${hash}`);
+  await p2.waitForFunction(() => window.potkaRoute && window.potkaMap?.loaded(), null, { timeout: 60_000 });
+  const f = await settled(p2);
+  const fit = await p2.evaluate(() => {
+    const m = window.potkaMap!;
+    const b = m.getBounds();
+    const w = window.potkaRoute!.plan.waypoints;
+    return { zoom: m.getZoom(), inside: w.filter((p) => b.contains(p.lngLat)).length, n: w.length };
+  });
+  check(fit.inside === fit.n && fit.zoom > 11, `a link with a route and no map position opens on the route (zoom ${fit.zoom.toFixed(1)}, ${fit.inside}/${fit.n} points in view)`);
+  const warn = await p2.locator("[data-warn]").textContent();
+  check(f.failed.length === 5 && f.pending === 0, `unreachable BRouter → 5 straight legs (${f.failed.length})`);
+  check(!!warn && warn.includes("not routed") && !warn.includes("difficulty limit"), `panel warns: "${warn?.slice(0, 80)}…"`);
+
+  check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+if (failures.length) {
+  console.error(`\n${failures.length} check(s) failed`);
+  process.exit(1);
+}
+console.log(`\nall checks passed; screenshot ${path.join(outDir, "route.png")}`);
+
+async function idle(page: Page) {
+  await page.evaluate(() => new Promise<void>((r) => (window.potkaMap!.loaded() ? r() : window.potkaMap!.once("idle", () => r()))));
+}
+
+/**
+ * Waits until no leg is pending, then returns the summary. The short wait first lets the last
+ * input event reach the planner, so an earlier settled state does not count.
+ */
+async function settled(page: Page): Promise<Summary> {
+  await page.waitForTimeout(150);
+  await page.waitForFunction(() => {
+    const s = window.potkaRoute!.summary();
+    return !!s && s.pending === 0;
+  }, null, { timeout: 30_000, polling: 50 });
+  return page.evaluate(() => {
+    const s = window.potkaRoute!.summary()!;
+    return { distance: s.distance, ascent: s.ascent, descent: s.descent, pending: s.pending, failed: s.failed, points: s.coords.length };
+  });
+}
+
+function fmt(s: Summary) {
+  return `${(s.distance / 1000).toFixed(2)} km, ↑${Math.round(s.ascent)} ↓${Math.round(s.descent)} m`;
+}
+
+function haversine(a: number[], b: number[]) {
+  const r = Math.PI / 180;
+  const h = Math.sin(((b[0] - a[0]) * r) / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
+  return 2 * 6_371_008.8 * Math.asin(Math.sqrt(h));
+}

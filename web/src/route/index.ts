@@ -1,0 +1,329 @@
+// Route planner UI: the side panel (difficulty, six totals, elevation chart coloured by the kind
+// of way, undo/redo, GPX), an imported-GPX overlay, and the plan kept in the URL hash and
+// localStorage.
+import * as maplibregl from "maplibre-gl";
+import type { GeoJSONSource } from "maplibre-gl";
+import { DemSampler, pmtilesSource } from "./elevation.ts";
+import { cumulative, simplifyTo, type LngLat } from "./geo.ts";
+import { parseGpx, toGpx, type GpxTrack } from "./gpx.ts";
+import { icon, type IconName } from "./icons.ts";
+import { emptyPlan, planFromParams, planFromPoints, planToParams, type Plan } from "./plan.ts";
+import { Planner, type RouteSummary } from "./planner.ts";
+import { ProfileChart } from "./profile.ts";
+import { brouterRouter, BROUTER_URL, limitConcurrency, withFallback } from "./router.ts";
+import { ascentDescent, formatDistance, formatDuration, hikingTime, slopeDistances } from "./stats.ts";
+import { WAY_KINDS, type WayKind } from "./waytype.ts";
+
+const STORAGE_KEY = "potka:route";
+const ROUTE_PARAMS = ["r", "p", "d", "c", "s"];
+
+/**
+ * `?brouter=<url>` points the planner at another BRouter server (a local one, or a test).
+ * `hadView`: the page was opened with a map position in its URL (`#map=`).
+ */
+export function setupRoutePlanner(map: maplibregl.Map, demUrl: string, hadView = false): Planner {
+  const base = new URLSearchParams(location.search).get("brouter") ?? BROUTER_URL;
+  // BRouter is a volunteer server: at most 2 requests at a time.
+  const router = limitConcurrency(withFallback(brouterRouter(base)), 2);
+  const dem = new DemSampler(pmtilesSource(demUrl));
+  const planner = new Planner(map, router, dem, loadPlan());
+  const chart = new ProfileChart();
+  const imported = new ImportedTrack(map, dem);
+  const panel = buildPanel(planner, imported, chart);
+  document.body.append(panel.element);
+  showPlan(map, planner.plan, hadView);
+
+  // The panel shows the planned route, or the imported track when there is no route.
+  const shown = () => (planner.summary()?.coords.length ? planner.summary() : imported.summary);
+  const refresh = () => {
+    const s = shown();
+    panel.update(s);
+    chart.setData(s && { dist: s.dist, ele: s.coords.map((c) => c[2]), kinds: s.kinds.length ? s.kinds : undefined });
+    savePlan(planner.plan);
+  };
+  planner.addEventListener("change", refresh);
+  imported.addEventListener("change", refresh);
+  refresh();
+
+  // Chart ↔ map. The "hover" events carry a distance, or null when the pointer has left (a
+  // CustomEvent turns detail: undefined into null).
+  chart.addEventListener("hover", (e) => {
+    const d = (e as CustomEvent<number | null>).detail;
+    const s = shown();
+    planner.showPoint(d === null || !s ? undefined : (s.coords[chart.indexAt(d)].slice(0, 2) as LngLat));
+  });
+  planner.addEventListener("hover", (e) => chart.highlight((e as CustomEvent<number | null>).detail ?? undefined));
+
+  document.addEventListener("keydown", (e) => {
+    // Text fields keep their own undo; checkboxes and buttons do not.
+    if ((e.target as Element).closest("textarea, select, input:not([type=checkbox]):not([type=file])")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (e.shiftKey) planner.redo();
+      else planner.undo();
+    } else if (mod && e.key.toLowerCase() === "y") {
+      e.preventDefault();
+      planner.redo();
+    }
+  });
+  return planner;
+}
+
+// ---------------------------------------------------------------- persistence
+/**
+ * Opening a route: zoom to its waypoints, unless the URL's own map position already shows part
+ * of it (a reload keeps a zoomed-in view). The panel covers the left (or, narrow, the bottom).
+ */
+function showPlan(map: maplibregl.Map, plan: Plan, hadView: boolean): void {
+  const pts = plan.waypoints.map((w) => w.lngLat);
+  if (!pts.length) return;
+  const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+  const view = map.getBounds();
+  if (hadView && pts.some((p) => view.contains(p))) return;
+  const narrow = window.innerWidth <= 600;
+  const padding = narrow
+    ? { top: 40, right: 60, bottom: Math.round(window.innerHeight * 0.55) + 20, left: 20 }
+    : { top: 50, right: 70, bottom: 50, left: 380 };
+  map.fitBounds(bounds, { padding, maxZoom: 15, animate: false });
+}
+
+function loadPlan(): Plan {
+  const fromHash = planFromParams(new URLSearchParams(location.hash.slice(1)));
+  if (fromHash) return fromHash;
+  try {
+    return planFromParams(new URLSearchParams(localStorage.getItem(STORAGE_KEY) ?? "")) ?? emptyPlan();
+  } catch {
+    return emptyPlan();
+  }
+}
+
+/** Writes r/p/s into the hash next to MapLibre's `map=` parameter, and into localStorage. */
+function savePlan(plan: Plan): void {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const k of ROUTE_PARAMS) params.delete(k);
+  const own = planToParams(plan);
+  for (const [k, v] of Object.entries(own)) params.set(k, v);
+  // Same format MapLibre writes (it decodes its own parameter the same way).
+  const hash = decodeURIComponent(params.toString()).replace(/=&/g, "&").replace(/=$/, "");
+  history.replaceState(history.state, "", location.href.replace(/(#.*)?$/, hash ? `#${hash}` : ""));
+  try {
+    localStorage.setItem(STORAGE_KEY, new URLSearchParams(own).toString());
+  } catch {
+    // Storage full or disabled: the URL still holds the plan.
+  }
+}
+
+// ---------------------------------------------------------------- imported GPX
+class ImportedTrack extends EventTarget {
+  summary?: RouteSummary;
+  name?: string;
+  track?: GpxTrack;
+  private readonly map: maplibregl.Map;
+  private readonly dem: DemSampler;
+
+  constructor(map: maplibregl.Map, dem: DemSampler) {
+    super();
+    this.map = map;
+    this.dem = dem;
+    map.addSource("potka-import", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    map.addLayer({
+      id: "potka-import",
+      type: "line",
+      source: "potka-import",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#1E4FD8", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 16, 5], "line-opacity": 0.75 },
+    }, before);
+  }
+
+  async load(text: string, fileName: string): Promise<void> {
+    const gpx = parseGpx(text);
+    if (!gpx.tracks.length) throw new Error("the file has no track or route");
+    // Several tracks or segments are joined in file order.
+    const coords = gpx.tracks.flatMap((t) => t.coords);
+    // DEM elevations, as for planned routes; the file's own where the DEM has none.
+    const sampled = await this.dem.sample(coords);
+    const withEle = coords.map((c, i) => (sampled[i] ?? c[2]) === undefined ? [c[0], c[1]] : [c[0], c[1], sampled[i] ?? c[2]]);
+    const dist = cumulative(withEle);
+    const { ascent, descent } = ascentDescent(withEle.flatMap((c) => (c[2] === undefined ? [] : [c[2]])));
+    const distance = dist.at(-1) ?? 0;
+    this.name = gpx.name ?? fileName.replace(/\.gpx$/i, "");
+    this.track = { name: this.name, coords: withEle };
+    const { up, down } = slopeDistances(dist, withEle.map((c) => c[2]));
+    this.summary = {
+      coords: withEle, dist, distance, ascent, descent, time: hikingTime(distance, ascent, descent), up, down,
+      kinds: [], byKind: {}, pending: 0, failed: [],
+    };
+    (this.map.getSource("potka-import") as GeoJSONSource).setData({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: withEle.map((c) => [c[0], c[1]]) },
+    });
+    const bounds = withEle.reduce((b, c) => b.extend([c[0], c[1]]), new maplibregl.LngLatBounds());
+    this.map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 0 });
+    this.dispatchEvent(new Event("change"));
+  }
+
+  clear(): void {
+    this.summary = this.track = this.name = undefined;
+    (this.map.getSource("potka-import") as GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
+    this.dispatchEvent(new Event("change"));
+  }
+}
+
+// ---------------------------------------------------------------- panel
+/** SAC grades: name and the colour the map draws such trails in (T4 and up are black). */
+const GRADES = [
+  { name: "hiking", color: WAY_KINDS.t1.color },
+  { name: "mountain hiking", color: WAY_KINDS.t2.color },
+  { name: "demanding mountain hiking", color: WAY_KINDS.t3.color },
+  { name: "alpine hiking", color: WAY_KINDS.t4.color },
+  { name: "demanding alpine hiking", color: WAY_KINDS.t4.color },
+  { name: "difficult alpine hiking", color: WAY_KINDS.t4.color },
+];
+
+const STATS: { key: string; label: string; icon: IconName; value: (s: RouteSummary) => string }[] = [
+  { key: "distance", label: "Total distance", icon: "distance", value: (s) => formatDistance(s.distance) },
+  { key: "time", label: "Total time", icon: "time", value: (s) => formatDuration(s.time) },
+  { key: "gain", label: "Elevation gain", icon: "gain", value: (s) => `${Math.round(s.ascent)} m` },
+  { key: "loss", label: "Elevation loss", icon: "loss", value: (s) => `${Math.round(s.descent)} m` },
+  { key: "up", label: "Distance (uphill)", icon: "uphill", value: (s) => formatDistance(s.up) },
+  { key: "down", label: "Distance (downhill)", icon: "downhill", value: (s) => formatDistance(s.down) },
+];
+
+const iconButton = (act: string, name: IconName, title: string) =>
+  `<button class="potka-icon-btn" data-act="${act}" title="${title}" aria-label="${title}">${icon(name)}</button>`;
+
+function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileChart) {
+  const element = document.createElement("aside");
+  element.className = "potka-card potka-panel";
+  element.innerHTML = `
+    <header class="potka-panel-head">
+      <h1>${icon("route", 20)}Route</h1>
+      <div class="potka-toolbar">
+        ${iconButton("undo", "undo", "Undo (Ctrl+Z)")}
+        ${iconButton("redo", "redo", "Redo (Ctrl+Shift+Z)")}
+        ${iconButton("reverse", "reverse", "Reverse direction")}
+        ${iconButton("clear", "trash", "Remove all points")}
+        <span class="potka-sep"></span>
+        ${iconButton("export", "download", "Export GPX")}
+        <label class="potka-icon-btn" title="Import GPX (shown on the map)" aria-label="Import GPX">${icon("upload")}<input type="file" accept=".gpx,application/gpx+xml" hidden></label>
+      </div>
+    </header>
+    <div class="potka-difficulty">
+      <div class="potka-field-head"><span>Difficulty</span><small data-grade-name></small></div>
+      <div class="potka-seg" role="group" aria-label="Hardest trail grade the route may use">${GRADES.map((g, i) => `
+        <button data-sac="${i + 1}" style="--grade:${g.color}" title="Up to T${i + 1}, ${g.name}">T${i + 1}</button>`).join("")}
+      </div>
+      <label class="potka-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
+    </div>
+    <p class="potka-empty" data-empty>Click the map to set the start, then click again to add points. Right-click for <i>Start here</i> and <i>Finish here</i>.</p>
+    <div class="potka-stats">${STATS.map((s) => `
+      <div class="potka-stat">${icon(s.icon, 22)}<div><small>${s.label}</small><b data-stat="${s.key}">–</b></div></div>`).join("")}
+    </div>
+    <div class="potka-busy" data-busy hidden><span class="potka-spinner"></span>Routing…</div>
+    <section class="potka-chart" data-chart hidden></section>
+    <div class="potka-legend" data-legend hidden></div>
+    <div class="potka-alert" data-warn hidden>${icon("warning", 16)}<span data-warn-text></span></div>
+    <div class="potka-import" data-import hidden>
+      <div><small>Imported track</small><b data-import-name></b></div>
+      <button class="potka-btn" data-act="to-route" title="Simplify the track to about 20 points and route between them">Use as route</button>
+      ${iconButton("close-import", "close", "Remove the imported track")}
+    </div>
+    <p class="potka-hint">Click a point for options, drag it to move it, click the route to insert one.</p>`;
+  const $ = <T extends Element = HTMLElement>(sel: string) => element.querySelector<T>(sel)!;
+  $("[data-chart]").append(chart.element);
+
+  const avoidClimb = $<HTMLInputElement>("[data-avoid-climb]");
+  avoidClimb.addEventListener("change", () => planner.setAvoidClimb(avoidClimb.checked));
+  const file = $<HTMLInputElement>("input[type=file]");
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    file.value = "";
+    if (!f) return;
+    try {
+      await imported.load(await f.text(), f.name);
+    } catch (e) {
+      alert(`Could not read ${f.name}: ${e instanceof Error ? e.message : e}`);
+    }
+  });
+  element.addEventListener("click", (e) => {
+    const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
+    const grade = (e.target as Element).closest<HTMLElement>("[data-sac]")?.dataset.sac;
+    if (grade && Number(grade) !== planner.plan.sac) planner.setSac(Number(grade));
+    if (act === "undo") planner.undo();
+    else if (act === "redo") planner.redo();
+    else if (act === "reverse") planner.reverse();
+    else if (act === "clear") planner.clear();
+    else if (act === "export") exportGpx(planner);
+    else if (act === "close-import") imported.clear();
+    else if (act === "to-route" && imported.track) {
+      const points = simplifyTo(imported.track.coords, 20).map((c) => [c[0], c[1]] as LngLat);
+      planner.commit(planFromPoints(points, planner.plan.sac, planner.plan.avoidClimb));
+      imported.clear();
+    }
+  });
+  // Keep map gestures from starting on the panel.
+  for (const ev of ["mousedown", "dblclick", "wheel", "contextmenu"]) element.addEventListener(ev, (e) => e.stopPropagation());
+
+  const update = (s: RouteSummary | undefined) => {
+    const plan = planner.plan;
+    for (const b of element.querySelectorAll<HTMLElement>("[data-sac]")) b.setAttribute("aria-pressed", String(Number(b.dataset.sac) === plan.sac));
+    $("[data-grade-name]").textContent = `up to ${GRADES[plan.sac - 1].name}`;
+    avoidClimb.checked = plan.avoidClimb;
+    $("[data-empty]").hidden = plan.waypoints.length > 1 || !!imported.summary;
+    for (const stat of STATS) $(`[data-stat=${stat.key}]`).textContent = s?.coords.length ? stat.value(s) : "–";
+    $("[data-busy]").hidden = !planner.summary()?.pending;
+    $("[data-chart]").hidden = !s?.coords.some((c) => c[2] !== undefined);
+
+    // Legend: metres per kind of way, in the map's colours.
+    const legend = $("[data-legend]");
+    const kinds = (Object.keys(WAY_KINDS) as WayKind[]).filter((k) => (s?.byKind[k] ?? 0) > 0);
+    legend.hidden = !kinds.length;
+    legend.innerHTML = kinds
+      .map((k) => `<span><i style="background:${WAY_KINDS[k].color}"></i>${WAY_KINDS[k].label} <b>${formatDistance(s!.byKind[k]!)}</b></span>`)
+      .join("");
+
+    const failed = planner.summary()?.failed ?? [];
+    $("[data-warn]").hidden = !failed.length;
+    if (failed.length) {
+      // BRouter answered but found no way: often a path harder than the grade limit.
+      const noWay = failed.some((f) => f.startsWith("BRouter"));
+      const hint = noWay && plan.sac < 6 ? " Harder trails may need a higher difficulty limit." : "";
+      $("[data-warn-text]").textContent = `${failed.length} section${failed.length > 1 ? "s" : ""} not routed (straight line): ${failed[0]}.${hint}`;
+    }
+
+    $<HTMLButtonElement>("[data-act=undo]").disabled = !planner.history.canUndo;
+    $<HTMLButtonElement>("[data-act=redo]").disabled = !planner.history.canRedo;
+    $<HTMLButtonElement>("[data-act=reverse]").disabled = plan.waypoints.length < 2;
+    $<HTMLButtonElement>("[data-act=clear]").disabled = !plan.waypoints.length;
+    $<HTMLButtonElement>("[data-act=export]").disabled = !planner.summary()?.coords.length;
+    $("[data-import]").hidden = !imported.summary;
+    if (imported.summary) {
+      const i = imported.summary;
+      $("[data-import-name]").textContent = `${imported.name} · ${formatDistance(i.distance)} · ↑ ${Math.round(i.ascent)} m`;
+    }
+  };
+  return { element, update };
+}
+
+function exportGpx(planner: Planner): void {
+  const s = planner.summary();
+  if (!s?.coords.length) return;
+  const date = new Date().toISOString().slice(0, 10);
+  const name = `potka ${date}`;
+  const xml = toGpx({
+    name,
+    tracks: [{ name, coords: s.coords }],
+    waypoints: planner.plan.waypoints.map((w, i, all) => ({
+      lngLat: w.lngLat,
+      name: i === 0 ? "Start" : i === all.length - 1 ? "End" : String(i),
+    })),
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([xml], { type: "application/gpx+xml" }));
+  a.download = `potka-${date}.gpx`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

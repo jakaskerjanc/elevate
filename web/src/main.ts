@@ -4,6 +4,9 @@ import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
+import { InfoControl } from "./info.ts";
+import { setupRoutePlanner } from "./route/index.ts";
+import type { Planner } from "./route/planner.ts";
 
 // MapLibre 6 finds its worker next to its own module via import.meta.url. Vite's
 // dependency pre-bundling moves the module, so point at the worker explicitly.
@@ -31,20 +34,31 @@ function resolveRelativeUrls(style: StyleSpecification): StyleSpecification {
 
 const style = resolveRelativeUrls(await (await fetch("style.json")).json());
 
+// Read before the map writes its own position into the hash.
+const hadView = new URLSearchParams(location.hash.slice(1)).has("map");
+
 const map = new maplibregl.Map({
   container: "map",
   style,
   center: [14.5, 46.15],
   zoom: 8,
-  hash: true,
+  // Named, so the route planner can keep its own parameters (r, p, d, s) in the same hash.
+  hash: "map",
+  // No credits on the map: potka is a private project (PLAN.md, "Attribution").
+  attributionControl: false,
 });
 map.addControl(new maplibregl.NavigationControl());
+map.addControl(new InfoControl());
 map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
 
-// The comparison script (web/scripts/compare.ts) drives the map through this handle.
+// The comparison and route check scripts (web/scripts/) drive the map through these handles.
 declare global {
   interface Window {
     potkaMap?: maplibregl.Map;
+    potkaRoute?: Planner;
   }
 }
 window.potkaMap = map;
+map.once("load", () => {
+  window.potkaRoute = setupRoutePlanner(map, new URL("tiles/dem.pmtiles", document.baseURI).href, hadView);
+});

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
+    "test": "vitest run",
+    "check-route": "node scripts/check-route.ts"
   },
   "dependencies": {
     "maplibre-gl": "^6.21.0",
@@ -15,8 +17,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "happy-dom": "^21.0.4",
     "playwright-core": "1.65",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

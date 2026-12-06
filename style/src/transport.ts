@@ -89,7 +89,7 @@ const paths: Layer[] = [
   ...pathVariants.flatMap(([name, vis, dash, dots]): Layer[] => [
     line(`path-${name}`, ["all", trail, vis], sacColor, 0.65, { Zmin: 13, dash }),
     // T5 and T6: white dots over the black line; T6 also a thin white centre.
-    line(`path-${name}-t56`, ["all", trail, vis, [">=", ["get", "sac_scale"], 5]], c.pathT5Dots, 0.65, { Zmin: 13, dash: dots }),
+    line(`path-${name}-t56`, ["all", trail, vis, [">=", ["coalesce", ["get", "sac_scale"], 0], 5]], c.pathT5Dots, 0.65, { Zmin: 13, dash: dots }),
     line(`path-${name}-t6`, ["all", trail, vis, ["==", ["get", "sac_scale"], 6]], c.white, 0.15, { Zmin: 13, dash }),
   ]),
   line("steps", pathOnly("steps"), c.footway, 0.65, { Zmin: 13, cap: "butt" }),

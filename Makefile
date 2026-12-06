@@ -20,7 +20,7 @@ SPRITE_SRC := data/sprite-src
 SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 
-.PHONY: all pbf shp tiles contours dem show install web-install style-install assets glyphs sprites style dev compare ref-server ref clean-tiles
+.PHONY: all pbf shp tiles contours dem show install web-install style-install assets glyphs sprites style dev test check-route compare ref-server ref clean-tiles
 
 all: tiles contours dem assets
 
@@ -103,6 +103,15 @@ style-install:
 
 dev: assets
 	cd web && npm run dev
+
+# Unit tests of the route planner logic (vitest).
+test:
+	cd web && npm test
+
+# End-to-end route planner check in headless Chromium against brouter.de (~12 requests):
+# routing, drag/undo request counts, GPX export/import, fallback. See web/scripts/check-route.ts.
+check-route: assets $(MAP) $(CONTOURS) $(DEM)
+	cd web && node scripts/check-route.ts
 
 # Renders the test views (web/scripts/views.json) into data/compare/ and writes a
 # side-by-side sheet, difference images and scores against the images in data/ref/.
