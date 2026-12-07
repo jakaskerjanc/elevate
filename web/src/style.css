@@ -372,7 +372,6 @@ body,
 .potka-swatch { flex: none; display: block; width: 48px; height: 14px; margin-top: 1px; }
 .potka-markers { display: flex; gap: 3px; height: auto; }
 .potka-markers .potka-badge { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; border-radius: 8px; }
-.potka-muted { font-style: italic; }
 .maplibregl-ctrl-group .potka-info-btn { display: flex; align-items: center; justify-content: center; color: var(--potka-text); }
 .maplibregl-ctrl-group .potka-info-btn[aria-expanded="true"] { background: var(--potka-hover); }
 

@@ -106,8 +106,6 @@ const CONTENT = `
     <p><b>Elevations</b> come from a lidar-based terrain model (Mapterhorn), the same one that shades
     the map. Gain and loss ignore bumps under 5 m. <b>Uphill/downhill distance</b> counts the stretches
     that climb or drop at least 2 %.</p>
-    <p class="potka-muted">Grades and paths come from OpenStreetMap and can be missing or wrong. Check
-    the conditions before you go.</p>
   </section>`;
 
 /** The (i) map control; it toggles the info panel. */
