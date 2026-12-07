@@ -3,7 +3,8 @@
 // localStorage.
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
-import { DemSampler, pmtilesSource } from "./elevation.ts";
+import type { Dem } from "../dem.ts";
+import { DemSampler, demTileSource } from "./elevation.ts";
 import { cumulative, simplifyTo, type LngLat } from "./geo.ts";
 import { parseGpx, toGpx, type GpxTrack } from "./gpx.ts";
 import { icon, type IconName } from "./icons.ts";
@@ -21,11 +22,11 @@ const ROUTE_PARAMS = ["r", "p", "d", "c", "s"];
  * `?brouter=<url>` points the planner at another BRouter server (a local one, or a test).
  * `hadView`: the page was opened with a map position in its URL (`#map=`).
  */
-export function setupRoutePlanner(map: maplibregl.Map, demUrl: string, hadView = false): Planner {
+export function setupRoutePlanner(map: maplibregl.Map, demArchive: Dem, hadView = false): Planner {
   const base = routerBase(new URLSearchParams(location.search).get("brouter"));
   // BRouter is a volunteer server: at most 2 requests at a time.
   const router = limitConcurrency(withFallback(brouterRouter(base)), 2);
-  const dem = new DemSampler(pmtilesSource(demUrl));
+  const dem = new DemSampler(demTileSource(demArchive));
   const planner = new Planner(map, router, dem, loadPlan());
   const chart = new ProfileChart();
   const imported = new ImportedTrack(map, dem);

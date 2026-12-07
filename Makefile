@@ -8,8 +8,6 @@ TILEMAKER_IMAGE ?= ghcr.io/systemed/tilemaker:master
 PBF  := data/$(REGION).osm.pbf
 SHP  := data/shp/coastline/water_polygons.shp
 MAP  := data/out/map.pmtiles
-CONTOUR_SHP := data/dem/contours-10.shp
-CONTOURS    := data/out/contours.pmtiles
 DEM         := data/out/dem.pmtiles
 MAPTERHORN  ?= https://download.mapterhorn.com/planet.pmtiles
 
@@ -21,9 +19,9 @@ SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 PLACES  := $(PUBLIC)/places.json
 
-.PHONY: all pbf shp tiles contours dem places show install web-install style-install assets glyphs sprites style dev test check-route compare ref-server ref clean-tiles release
+.PHONY: all pbf shp tiles dem places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release
 
-all: tiles contours dem assets places
+all: tiles dem assets places
 
 pbf: $(PBF)
 $(PBF):
@@ -45,22 +43,11 @@ $(MAP): $(PBF) $(SHP) tiles/config.json tiles/process.lua
 		--config /work/tiles/config.json --process /work/tiles/process.lua \
 		--bbox $(BBOX) --store /work/data/tmp
 	rm -rf data/tmp
+	# Tiles in Hilbert order with a compact directory: fewer, smaller index reads in the browser.
+	pmtiles cluster $@
 
-# Contour lines from the Mapterhorn terrain tiles (ARSO lidar in Slovenia), as their own archive (the DEM does not change with OSM).
-# tilemaker needs an OSM input; contours.lua ignores every OSM object.
-$(CONTOUR_SHP):
-	scripts/build-contours.sh
-
-contours: $(CONTOURS)
-$(CONTOURS): $(PBF) $(CONTOUR_SHP) tiles/contours.json tiles/contours.lua
-	mkdir -p data/out data/tmp
-	docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR):/work" -w /work $(TILEMAKER_IMAGE) \
-		--input /work/$(PBF) --output /work/$@ \
-		--config /work/tiles/contours.json --process /work/tiles/contours.lua \
-		--bbox $(BBOX) --store /work/data/tmp
-	rm -rf data/tmp
-
-# Terrain for hillshading (and later GPX elevations): the region cut out of Mapterhorn's
+# Terrain for hillshading, contour lines (traced in the browser, web/src/dem.ts) and route
+# elevations: the region cut out of Mapterhorn's
 # planet archive, z0-12 Terrarium WebP, 512 px tiles (~13 m cells in Slovenia, ARSO lidar).
 # Range requests only (~50), ~140 MB.
 dem: $(DEM)
@@ -105,11 +92,11 @@ $(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/eleva
 # ---- GitHub Pages data: the tiles, generated style assets and place index go on a GitHub Release, which
 # .github/workflows/pages.yml downloads at build time (needs the gh CLI, logged in).
 RELEASE_TAG ?= site-data
-release: assets $(PLACES) $(MAP) $(CONTOURS) $(DEM)
+release: assets $(PLACES) $(MAP) $(DEM)
 	mkdir -p data/release
 	tar -czf data/release/web-assets.tar.gz -C $(PUBLIC) style.json glyphs sprites places.json
 	gh release view $(RELEASE_TAG) >/dev/null 2>&1 || gh release create $(RELEASE_TAG) --title "Site data" --notes "Tiles and generated style assets for the GitHub Pages build (make release)."
-	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(CONTOURS) $(DEM) data/release/web-assets.tar.gz
+	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(DEM) data/release/web-assets.tar.gz
 
 # ---- app
 install: web-install style-install
@@ -128,13 +115,20 @@ test:
 # End-to-end route planner check in headless Chromium against brouter.de (~12 requests):
 # place search, routing, drag/undo request counts, GPX export/import, fallback.
 # See web/scripts/check-route.ts.
-check-route: assets places $(MAP) $(CONTOURS) $(DEM)
+check-route: assets places $(MAP) $(DEM)
 	cd web && node scripts/check-route.ts
 
 # Renders the test views (web/scripts/views.json) into data/compare/ and writes a
 # side-by-side sheet, difference images and scores against the images in data/ref/.
-compare: assets $(MAP) $(CONTOURS) $(DEM)
+compare: assets $(MAP) $(DEM)
 	cd web && node scripts/compare.ts
+
+# Network benchmark: a fixed tour of the map in headless Chromium, bytes downloaded per file and
+# step, saved to data/bench/$(BENCH).json. Compare two runs with
+# `cd web && node scripts/bench.ts --compare before after`.
+BENCH ?= latest
+bench: assets $(MAP) $(DEM)
+	cd web && node scripts/bench.ts $(BENCH)
 
 # Private Elevate reference: `make ref-server` (foreground; downloads mapsforgesrv, the
 # Elevate theme and the OpenAndroMaps Slovenia map into data/ on first run, ~1.2 GB),

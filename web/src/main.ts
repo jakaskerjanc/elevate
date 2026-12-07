@@ -4,6 +4,7 @@ import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
+import { setupDem } from "./dem.ts";
 import { InfoControl } from "./info.ts";
 import { setupRoutePlanner } from "./route/index.ts";
 import type { Planner } from "./route/planner.ts";
@@ -34,6 +35,7 @@ function resolveRelativeUrls(style: StyleSpecification): StyleSpecification {
 }
 
 const style = resolveRelativeUrls(await (await fetch("style.json")).json());
+const dem = setupDem(maplibregl, style, new URL("tiles/dem.pmtiles", document.baseURI).href);
 
 // Read before the map writes its own position into the hash.
 const hadView = new URLSearchParams(location.hash.slice(1)).has("map");
@@ -65,7 +67,7 @@ declare global {
 }
 window.potkaMap = map;
 map.once("load", () => {
-  const planner = setupRoutePlanner(map, new URL("tiles/dem.pmtiles", document.baseURI).href, hadView);
+  const planner = setupRoutePlanner(map, dem, hadView);
   window.potkaRoute = planner;
   window.potkaSearch = setupPlaceSearch(map, planner, new URL("places.json", document.baseURI).href);
 });

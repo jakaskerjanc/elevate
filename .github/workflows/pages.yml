@@ -1,4 +1,4 @@
-# Builds the web app and deploys it to GitHub Pages. The tiles (map, contours, DEM), the
+# Builds the web app and deploys it to GitHub Pages. The tiles (map, DEM), the
 # generated style assets (style.json, glyphs, sprites) and the place search index (places.json)
 # are too big for git or are built from the OSM extract or with Rust tools,
 # so `make release` uploads them to the GitHub Release named below and this workflow pulls them
@@ -37,7 +37,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data/out data/release
-          gh release download "$RELEASE_TAG" --dir data/out --pattern '*.pmtiles'
+          # Only the archives the site reads (an older release also holds contours.pmtiles).
+          gh release download "$RELEASE_TAG" --dir data/out --pattern map.pmtiles --pattern dem.pmtiles
           gh release download "$RELEASE_TAG" --dir data/release --pattern 'web-assets.tar.gz'
           tar -xzf data/release/web-assets.tar.gz -C web/public
           ls -la data/out web/public

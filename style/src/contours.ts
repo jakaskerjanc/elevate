@@ -1,5 +1,7 @@
 // Contour lines (Elevate "contour lines", its "mountains" variant): 10 m lines from Z15, 50 m
-// from Z10, 500 m always; labels on 500 m lines from Z13 and on 50 m lines from Z15.
+// from Z10, 500 m always; labels on 500 m lines from Z13 and on 50 m lines from Z15. The lines are
+// traced from the DEM in the browser; web/src/dem.ts sets the interval each zoom gets (keep it in
+// step with these).
 import { zooms } from "./base.ts";
 import { fonts, palette as c } from "./palette.ts";
 import { argb, mfHalo, mfLine, mz, type Expr, type Layer } from "./util.ts";

@@ -12,7 +12,7 @@ import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
 import { labels } from "./src/labels.ts";
 import { routeLabels, routes } from "./src/routes.ts";
 import { usedImages } from "./src/sprites.ts";
-import { DEM, demSource, hillshade } from "./src/hillshade.ts";
+import { DEM, bounds, demSource, hillshade } from "./src/hillshade.ts";
 import { terrainLines, terrainSymbols } from "./src/terrain.ts";
 import { transport } from "./src/transport.ts";
 import { SOURCE } from "./src/util.ts";
@@ -40,9 +40,13 @@ const style: StyleSpecification = {
         '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> ' +
         '| Style based on <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a> by Tobias Kühn (CC BY-NC-SA 4.0)',
     },
+    // Traced from the DEM in the browser (web/src/dem.ts), 512 px tiles like the DEM's.
     [CONTOURS]: {
       type: "vector",
-      url: "pmtiles://tiles/contours.pmtiles",
+      tiles: ["contours://{z}/{x}/{y}"],
+      bounds,
+      minzoom: 8,
+      maxzoom: 14,
       attribution:
         'Contours: <a href="https://mapterhorn.com">Mapterhorn</a>; ARSO (CC BY 4.0); Copernicus GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA',
     },
@@ -66,7 +70,7 @@ if (errors.length) {
   process.exit(1);
 }
 
-writeFileSync(out, JSON.stringify(style, null, 1) + "\n");
+writeFileSync(out, JSON.stringify(style));
 console.log(`wrote ${out}: ${style.layers.length} layers`);
 
 // Sprite sources. Elevate's SVGs mostly lack a viewBox and are 580 px or so; give them one and
