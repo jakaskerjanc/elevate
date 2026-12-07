@@ -53,6 +53,7 @@ Each result shows its kind, elevation and nearest town.
   start (A). Deleting the start of a two-point route likewise leaves the finish as B.
 - With only one end set (A or B), a line in the route's style follows the mouse and shows the
   straight-line distance (dotted while Shift is held, like the leg Shift+click would add).
+  Right-click then removes that point (Ctrl+Z brings it back) instead of opening the menu.
 - Ctrl+Z and Ctrl+Shift+Z undo and redo.
 - The side panel shows distance, walking time (DIN 33466), ascent and descent, and an
   elevation profile coloured by trail grade and way type. Elevations come from `dem.pmtiles`.

@@ -24,7 +24,8 @@
 //    and the panel says so.
 // 7. Search "kredarica", pick it with the mouse, "Finish here": the route's end moves there.
 // 8. With only point A set, a guide line runs to the pointer with the straight-line distance
-//    (dashed like a routed leg, dotted with Shift held); it goes when B is set.
+//    (dashed like a routed leg, dotted with Shift held); right-click clears the point (Ctrl+Z
+//    restores it); the line goes when B is set.
 // 9. "Finish here" on an empty map sets B (kept in the link); the next click sets A before it.
 // Writes data/route-check/{route.png,potka.gpx}. Exits 1 on any failure.
 // Env: CHROMIUM (default /usr/bin/chromium).
@@ -352,6 +353,12 @@ try {
   await idle(p2);
   check((await guideLayers()).includes("potka-guide-dashed"), "with Shift held it is dotted like a straight leg");
   await p2.keyboard.up("Shift");
+  await p2.mouse.click(1000, 620, { button: "right" });
+  const dropped = await p2.evaluate(() => ({ n: window.potkaRoute!.plan.waypoints.length, menu: !!document.querySelector(".potka-menu") }));
+  check(dropped.n === 0 && !dropped.menu && await label.isHidden(), `right-click with the guide line showing clears the point, no menu (${dropped.n} points)`);
+  await p2.keyboard.press("Control+z");
+  await p2.mouse.move(1000, 622);
+  check((await p2.evaluate(() => window.potkaRoute!.plan.waypoints.length)) === 1 && await label.isVisible(), "Ctrl+Z brings the point and the guide line back");
   await p2.mouse.click(1000, 620);
   await p2.waitForFunction(() => window.potkaRoute!.plan.waypoints.length === 2);
   await idle(p2);

@@ -72,6 +72,8 @@ export class Planner extends EventTarget {
   /** The mouse pointer over the map (not touch), and whether Shift is down. */
   private pointer?: { point: [number, number]; shift: boolean };
   private dragging = false;
+  /** The guide line from a lone point to the pointer is on screen (see drawGuide). */
+  private guideShown = false;
   private guideLabel: maplibregl.Marker;
   private summaryCache?: RouteSummary;
   private readonly map: maplibregl.Map;
@@ -268,7 +270,8 @@ export class Planner extends EventTarget {
     const p = this.pointer;
     const from = w.length === 1 && p && !this.dragging && !this.popup && !this.menu ? w[0].lngLat : undefined;
     const a = from && this.map.project(from);
-    if (!from || !p || !a || Math.hypot(a.x - p.point[0], a.y - p.point[1]) < 14) {
+    this.guideShown = !!(from && p && a && Math.hypot(a.x - p.point[0], a.y - p.point[1]) >= 14);
+    if (!from || !p || !this.guideShown) {
       source.setData(EMPTY);
       this.guideLabel.remove();
       return;
@@ -435,6 +438,14 @@ export class Planner extends EventTarget {
   }
 
   private openMenu(e: MapMouseEvent): void {
+    // With the guide line showing (one point set, the mouse elsewhere), right-click drops the
+    // point instead: a quick way out of starting a route. Ctrl+Z brings it back.
+    if (this.guideShown && !(e.originalEvent.target as Element | null)?.closest?.(".potka-wp")) {
+      e.preventDefault();
+      this.closeOverlays();
+      this.clear();
+      return;
+    }
     this.closeOverlays();
     if ((e.originalEvent.target as Element | null)?.closest?.(".potka-wp")) return;
     e.preventDefault();
