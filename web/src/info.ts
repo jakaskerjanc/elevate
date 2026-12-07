@@ -84,7 +84,7 @@ const CONTENT = `
     <ul class="potka-legend-list">
       ${row(route(ROUTE, false), "Routed along trails")}
       ${row(route(ROUTE, true), "Straight line (off-trail)")}
-      ${row(route("#D32F2F", true), "Could not be routed", "Drawn straight; the panel says why.")}
+      ${row(route("#D32F2F", true), "Not routed", "Drawn straight; the route panel says why.")}
       ${row(route("#888888", true), "Routing…")}
       ${row(`<span class="potka-swatch potka-markers">${marker("A", "potka-badge-start")}${marker("1", "potka-badge-via")}${marker("B", "potka-badge-end")}</span>`, "Start, waypoints, finish")}
     </ul>
@@ -92,7 +92,7 @@ const CONTENT = `
 
   <section class="potka-info-text">
     <h2>How routing works</h2>
-    <p><b>Difficulty</b> is the hardest grade the route may use; harder trails are avoided unless there
+    <p><b>Difficulty limit</b> is the hardest grade the route may use; harder trails are avoided unless there
     is no other way. The default, T6, rules nothing out, but easier trails are still preferred; pick a
     lower grade to keep the route off harder ones.</p>
     <p><b>Reduce climbing</b> makes every metre up or down cost about as much as 7 m of walking, so the
