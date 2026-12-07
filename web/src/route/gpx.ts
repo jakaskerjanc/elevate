@@ -16,7 +16,7 @@ const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const pt = (tag: string, c: readonly number[], inner = "") =>
   `<${tag} lat="${c[1].toFixed(6)}" lon="${c[0].toFixed(6)}">${c[2] !== undefined && Number.isFinite(c[2]) ? `<ele>${c[2].toFixed(1)}</ele>` : ""}${inner}</${tag}>`;
 
-export function toGpx(data: GpxData, creator = "potka"): string {
+export function toGpx(data: GpxData, creator = "elevate"): string {
   const name = data.name ? `<metadata><name>${esc(data.name)}</name></metadata>` : "";
   const wpts = data.waypoints.map((w, i) => pt("wpt", w.lngLat, `<name>${esc(w.name ?? String(i + 1))}</name>`));
   const trks = data.tracks.map(

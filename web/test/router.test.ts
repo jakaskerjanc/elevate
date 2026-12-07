@@ -34,9 +34,9 @@ describe("router", () => {
       }
       return new Response(JSON.stringify(geojson));
     }) as unknown as typeof fetch;
-    const router = brouterRouter("https://example.test/brouter", fetchFn, { potka: "---context:global" });
-    await Promise.all([router([14, 46], [14, 46.01], { profile: "potka" }), router([14, 46], [14, 46.02], { profile: "potka" })]);
-    await router([14, 46], [14, 46.03], { profile: "potka" });
+    const router = brouterRouter("https://example.test/brouter", fetchFn, { elevate: "---context:global" });
+    await Promise.all([router([14, 46], [14, 46.01], { profile: "elevate" }), router([14, 46], [14, 46.02], { profile: "elevate" })]);
+    await router([14, 46], [14, 46.03], { profile: "elevate" });
     expect(seen.filter((u) => u.endsWith("/profile"))).toEqual(["https://example.test/brouter/profile"]);
     expect(bodies).toEqual(["---context:global"]);
     expect(seen.filter((u) => !u.endsWith("/profile")).every((u) => u.includes("&profile=custom_1&"))).toBe(true);
@@ -51,7 +51,7 @@ describe("router", () => {
       // An unknown profile id: HTTP 500 with an empty body.
       return url.includes("profile=custom_1&") ? new Response("", { status: 500 }) : new Response(JSON.stringify(geojson));
     }) as unknown as typeof fetch;
-    const leg = await brouterRouter("x", fetchFn, { potka: "p" })([14, 46], [14, 46.01], { profile: "potka" });
+    const leg = await brouterRouter("x", fetchFn, { elevate: "p" })([14, 46], [14, 46.01], { profile: "elevate" });
     expect(leg.routed).toBe(true);
     expect(seen.filter((u) => u.endsWith("/profile"))).toHaveLength(2);
   });
@@ -59,7 +59,7 @@ describe("router", () => {
   it("reports a profile BRouter rejects", async () => {
     const fetchFn = (async (url: string) =>
       url.endsWith("/profile") ? new Response(JSON.stringify({ profileid: "custom_1", error: "syntax error at line 3" })) : new Response(JSON.stringify(geojson))) as unknown as typeof fetch;
-    const leg = await withFallback(brouterRouter("x", fetchFn, { potka: "p" }))([14, 46], [14, 46.01], { profile: "potka" });
+    const leg = await withFallback(brouterRouter("x", fetchFn, { elevate: "p" }))([14, 46], [14, 46.01], { profile: "elevate" });
     expect(leg.routed).toBe(false);
     expect(leg.error).toMatch(/profile.*syntax error at line 3/);
   });

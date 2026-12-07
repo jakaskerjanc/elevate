@@ -78,23 +78,23 @@ page.on("requestfailed", (r) => problems.push(`request failed (${r.failure()?.er
 
 try {
   await page.goto(origin + "/");
-  await page.waitForFunction(() => window.potkaMap?.loaded(), null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.elevateMap?.loaded(), null, { timeout: 30_000 });
   // The references are bare map images: hide zoom buttons, scale bar, attribution and the
   // route planner's panel and profile.
-  await page.addStyleTag({ content: ".maplibregl-control-container, .potka-panel, .potka-search, .potka-profile { display: none !important; }" });
+  await page.addStyleTag({ content: ".maplibregl-control-container, .elevate-panel, .elevate-search, .elevate-profile { display: none !important; }" });
   if (!allLayers) {
-    await page.evaluate((ids) => ids.forEach((id) => window.potkaMap!.setLayoutProperty(id, "visibility", "none")), config.hideLayers ?? []);
+    await page.evaluate((ids) => ids.forEach((id) => window.elevateMap!.setLayoutProperty(id, "visibility", "none")), config.hideLayers ?? []);
   }
   // Collect MapLibre errors ourselves (a listener also stops MapLibre logging them to the console).
   // Tile load errors are warnings: MapLibre 6 workers occasionally hand a pmtiles:// URL to plain
   // fetch() ("Failed to fetch"); the area still renders from neighbouring zooms.
   await page.evaluate(() => {
-    const w = window as unknown as { potkaErrors: string[] };
-    w.potkaErrors = [];
-    window.potkaMap!.on("error", (ev) => {
+    const w = window as unknown as { elevateErrors: string[] };
+    w.elevateErrors = [];
+    window.elevateMap!.on("error", (ev) => {
       const e = ev as unknown as { error?: Error; sourceId?: string; tile?: { tileID: { canonical: { z: number; x: number; y: number } } } };
       const c = e.tile?.tileID.canonical;
-      w.potkaErrors.push(c ? `tile ${e.sourceId} ${c.z}/${c.x}/${c.y}: ${e.error?.message}` : `map: ${e.error?.message}`);
+      w.elevateErrors.push(c ? `tile ${e.sourceId} ${c.z}/${c.x}/${c.y}: ${e.error?.message}` : `map: ${e.error?.message}`);
     });
   });
 
@@ -103,7 +103,7 @@ try {
       await page.evaluate(
         ({ center, zoom }) =>
           new Promise<void>((resolve) => {
-            const map = window.potkaMap!;
+            const map = window.elevateMap!;
             map.once("idle", () => resolve());
             map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
           }),
@@ -114,7 +114,7 @@ try {
       console.log(`rendered ${path.relative(dataDir, file)}`);
     }
   }
-  for (const e of await page.evaluate(() => (window as unknown as { potkaErrors: string[] }).potkaErrors)) {
+  for (const e of await page.evaluate(() => (window as unknown as { elevateErrors: string[] }).elevateErrors)) {
     (e.startsWith("tile ") ? warnings : problems).push(e);
   }
 
@@ -155,7 +155,7 @@ const overall = scored.length ? { pixelMatch: mean((s) => s.pixelMatch), areaDel
 writeFileSync(path.join(dataDir, "compare/scores.json"), JSON.stringify({ overall, views: scores }, null, 1) + "\n");
 writeFileSync(
   path.join(dataDir, "compare/index.html"),
-  `<!doctype html><meta charset="utf-8"><title>potka style comparison</title>
+  `<!doctype html><meta charset="utf-8"><title>elevate style comparison</title>
 <style>
   body { font: 14px system-ui, sans-serif; margin: 16px; }
   table { border-collapse: collapse; } th { text-align: left; vertical-align: top; padding: 8px; width: 10em; }
@@ -163,7 +163,7 @@ writeFileSync(
   .missing { width: 600px; height: 400px; display: grid; place-items: center; text-align: center; background: #f4f4f4; color: #777; }
 </style>
 ${overall ? `<p><b>Overall</b> (${scored.length} views): ${fmt(overall).replace("<br>", " · ")}</p>` : ""}
-<table><tr><th></th><th>potka</th><th>reference</th><th>difference (white = same, red = far)</th></tr>
+<table><tr><th></th><th>elevate</th><th>reference</th><th>difference (white = same, red = far)</th></tr>
 ${rows.join("\n")}
 </table>
 `,

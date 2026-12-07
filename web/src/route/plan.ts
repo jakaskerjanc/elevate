@@ -4,13 +4,13 @@
 import { decodePolyline, encodePolyline, type LngLat } from "./geo.ts";
 
 /**
- * Every routed leg uses potka's own BRouter profile (potka.brf, uploaded by the router): BRouter's
+ * Every routed leg uses elevate's own BRouter profile (elevate.brf, uploaded by the router): BRouter's
  * hiking-mountain with via ferratas graded like paths and a milder penalty for harder grades. Its
  * settings are the user's choices: the hardest trail grade (SAC_scale_limit) and whether to
  * reduce climbing (consider_elevation), or instead the shortest way on any trail (shortest_way).
  * Off-trail legs are straight lines, chosen per waypoint.
  */
-export const BROUTER_PROFILE = "potka";
+export const BROUTER_PROFILE = "elevate";
 /**
  * Hardest SAC grade a route may use. T6 by default: no grade is ruled out, and the profile
  * still prefers easier trails when there is a choice. The user lowers it to stay off hard trails.

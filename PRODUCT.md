@@ -15,10 +15,10 @@ time.
 
 ## Product Purpose
 
-potka is a static hiking map and route planner for Slovenia ("potka" is Slovene for a small
-trail). It lets a mountaineer read the terrain and trails in alpine detail, find a place, and
+elevate is a static hiking map and route planner for Slovenia, styled after the Elevate map theme.
+It lets a mountaineer read the terrain and trails in alpine detail, find a place, and
 plan a route whose difficulty, time and climbing they can trust. Success is a route planned on
-potka that holds no surprises on the mountain: the grades, times and elevation profile match
+elevate that holds no surprises on the mountain: the grades, times and elevation profile match
 what the trail turns out to be.
 
 ## Positioning
@@ -54,7 +54,7 @@ what the trail turns out to be.
 
 ## Brand Commitments
 
-- Name: **potka**, always lowercase.
+- Name: **elevate**, always lowercase.
 - The map style is a derivative of Elevate 5.7 by Tobias Kühn and is licensed CC BY-NC-SA
   4.0: the product is non-commercial.
 - The planned route is a solid pure blue line (`#0000ff`) with a white edge; an imported GPX

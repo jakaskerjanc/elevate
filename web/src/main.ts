@@ -60,14 +60,14 @@ map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
 // The comparison and route check scripts (web/scripts/) drive the map through these handles.
 declare global {
   interface Window {
-    potkaMap?: maplibregl.Map;
-    potkaRoute?: Planner;
-    potkaSearch?: PlaceSearch;
+    elevateMap?: maplibregl.Map;
+    elevateRoute?: Planner;
+    elevateSearch?: PlaceSearch;
   }
 }
-window.potkaMap = map;
+window.elevateMap = map;
 map.once("load", () => {
   const planner = setupRoutePlanner(map, dem, hadView);
-  window.potkaRoute = planner;
-  window.potkaSearch = setupPlaceSearch(map, planner, new URL("places.json", document.baseURI).href);
+  window.elevateRoute = planner;
+  window.elevateSearch = setupPlaceSearch(map, planner, new URL("places.json", document.baseURI).href);
 });

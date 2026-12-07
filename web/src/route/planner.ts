@@ -50,9 +50,9 @@ interface LegState {
   ele?: (number | undefined)[];
 }
 
-const SOURCE = "potka-route";
+const SOURCE = "elevate-route";
 /** The guide line from a lone waypoint to the pointer. */
-const GUIDE = "potka-guide";
+const GUIDE = "elevate-guide";
 /** Pure blue, a solid line with a white edge. */
 const ROUTE_COLOR = "#0000FF";
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -87,10 +87,10 @@ export class Planner extends EventTarget {
     this.dem = dem;
     this.history = new History(initial);
     const el = document.createElement("div");
-    el.className = "potka-hover";
+    el.className = "elevate-hover";
     this.hover = new maplibregl.Marker({ element: el });
     const label = document.createElement("div");
-    label.className = "potka-guide-label";
+    label.className = "elevate-guide-label";
     this.guideLabel = new maplibregl.Marker({ element: label, anchor: "left", offset: [16, 0] });
     this.addLayers();
     // Pointer events, not MapLibre's mousemove: a tap on a phone also sends a mousemove, which
@@ -121,8 +121,8 @@ export class Planner extends EventTarget {
     document.addEventListener("mousedown", (e) => {
       if (this.menu && !this.menu.contains(e.target as Node)) this.closeMenu();
     });
-    map.on("mousemove", "potka-route-hit", (e) => this.onRouteHover(e));
-    map.on("mouseleave", "potka-route-hit", () => {
+    map.on("mousemove", "elevate-route-hit", (e) => this.onRouteHover(e));
+    map.on("mouseleave", "elevate-route-hit", () => {
       map.getCanvas().style.cursor = "";
       this.dispatchEvent(new CustomEvent("hover", { detail: null }));
     });
@@ -176,11 +176,11 @@ export class Planner extends EventTarget {
   // ------------------------------------------------------------------ map events
   private onClick(e: MapMouseEvent): void {
     if (Date.now() < this.dragUntil) return;
-    if ((e.originalEvent.target as Element | null)?.closest?.(".potka-wp, .potka-menu, .maplibregl-popup")) return;
+    if ((e.originalEvent.target as Element | null)?.closest?.(".elevate-wp, .elevate-menu, .maplibregl-popup")) return;
     // A click with a popup open only closes it.
     if (this.closeOverlays()) return;
     const p = e.point;
-    const hit = this.map.queryRenderedFeatures([[p.x - 5, p.y - 5], [p.x + 5, p.y + 5]], { layers: ["potka-route-hit"] })[0];
+    const hit = this.map.queryRenderedFeatures([[p.x - 5, p.y - 5], [p.x + 5, p.y + 5]], { layers: ["elevate-route-hit"] })[0];
     const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
     if (hit) this.commit(insertWaypoint(this.plan, Number(hit.properties.leg) + 1, lngLat));
     else this.commit(addWaypoint(this.plan, lngLat, !e.originalEvent.shiftKey));
@@ -352,7 +352,7 @@ export class Planner extends EventTarget {
       m.setLngLat(w.lngLat);
       const el = m.getElement();
       const role = waypointRole(plan, i);
-      el.className = el.className.replace(/ ?potka-wp-(start|end|via)/g, "") + ` potka-wp-${ROLE_CLASS[role]}`;
+      el.className = el.className.replace(/ ?elevate-wp-(start|end|via)/g, "") + ` elevate-wp-${ROLE_CLASS[role]}`;
       el.textContent = badgeText(role, i);
       el.dataset.index = String(i);
       el.title = `${waypointName(role, i)}${i > 0 && !w.snap ? " (straight line to here)" : ""} · click for options, drag to move`;
@@ -361,7 +361,7 @@ export class Planner extends EventTarget {
 
   private createMarker(id: string): maplibregl.Marker {
     const el = document.createElement("div");
-    el.className = "potka-wp";
+    el.className = "elevate-wp";
     const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([0, 0]).addTo(this.map);
     const at = (): LngLat => [m.getLngLat().lng, m.getLngLat().lat];
     m.on("dragstart", () => {
@@ -412,16 +412,16 @@ export class Planner extends EventTarget {
     const w = this.plan.waypoints[index];
     const role = waypointRole(this.plan, index);
     const el = document.createElement("div");
-    el.className = "potka-card potka-pop";
+    el.className = "elevate-card elevate-pop";
     el.innerHTML = `
-      <div class="potka-pop-head">
-        <span class="potka-badge potka-badge-${ROLE_CLASS[role]}">${badgeText(role, index)}</span>
+      <div class="elevate-pop-head">
+        <span class="elevate-badge elevate-badge-${ROLE_CLASS[role]}">${badgeText(role, index)}</span>
         <b>${waypointName(role, index)}</b>
       </div>
-      <div class="potka-pop-meta"><span data-ele>… m</span> · ${w.lngLat[1].toFixed(5)}, ${w.lngLat[0].toFixed(5)}</div>
-      ${index > 0 ? `<label class="potka-switch"><input type="checkbox" data-straight ${w.snap ? "" : "checked"}><span></span>Straight line to here</label>` : ""}
-      <div class="potka-pop-actions">
-        <button class="potka-btn potka-btn-danger" data-delete>${icon("trash", 16)}Delete point</button>
+      <div class="elevate-pop-meta"><span data-ele>… m</span> · ${w.lngLat[1].toFixed(5)}, ${w.lngLat[0].toFixed(5)}</div>
+      ${index > 0 ? `<label class="elevate-switch"><input type="checkbox" data-straight ${w.snap ? "" : "checked"}><span></span>Straight line to here</label>` : ""}
+      <div class="elevate-pop-actions">
+        <button class="elevate-btn elevate-btn-danger" data-delete>${icon("trash", 16)}Delete point</button>
       </div>`;
     el.querySelector("[data-delete]")!.addEventListener("click", () => {
       this.closeOverlays();
@@ -433,7 +433,7 @@ export class Planner extends EventTarget {
     this.dem.sample([w.lngLat]).then(([e]) => {
       el.querySelector("[data-ele]")!.textContent = e === undefined ? "– m" : `${Math.round(e)} m`;
     });
-    this.popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 16, maxWidth: "280px", className: "potka-popup" })
+    this.popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 16, maxWidth: "280px", className: "elevate-popup" })
       .setLngLat(w.lngLat)
       .setDOMContent(el)
       .addTo(this.map);
@@ -443,18 +443,18 @@ export class Planner extends EventTarget {
   private openMenu(e: MapMouseEvent): void {
     // With the guide line showing (one point set, the mouse elsewhere), right-click drops the
     // point instead: a quick way out of starting a route. Ctrl+Z brings it back.
-    if (this.guideShown && !(e.originalEvent.target as Element | null)?.closest?.(".potka-wp")) {
+    if (this.guideShown && !(e.originalEvent.target as Element | null)?.closest?.(".elevate-wp")) {
       e.preventDefault();
       this.closeOverlays();
       this.clear();
       return;
     }
     this.closeOverlays();
-    if ((e.originalEvent.target as Element | null)?.closest?.(".potka-wp")) return;
+    if ((e.originalEvent.target as Element | null)?.closest?.(".elevate-wp")) return;
     e.preventDefault();
     const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
     const menu = document.createElement("div");
-    menu.className = "potka-card potka-menu";
+    menu.className = "elevate-card elevate-menu";
     menu.innerHTML = `
       <button data-act="start">${icon("start", 16)}Start here</button>
       <button data-act="finish">${icon("finish", 16)}Finish here</button>`;
@@ -492,7 +492,7 @@ export class Planner extends EventTarget {
     addLineLayers(map, GUIDE, before);
     // Wide invisible line for hover and click-to-insert.
     map.addLayer({
-      id: "potka-route-hit",
+      id: "elevate-route-hit",
       type: "line",
       source: SOURCE,
       paint: { "line-color": "#000000", "line-width": 14, "line-opacity": 0 },
@@ -501,7 +501,7 @@ export class Planner extends EventTarget {
 }
 
 /**
- * The route's look, for the route ("potka-route") and the guide line ("potka-guide"): layers
+ * The route's look, for the route ("elevate-route") and the guide line ("elevate-guide"): layers
  * `<source>-edge`, `<source>`, `<source>-dashed-edge` and `<source>-dashed`.
  */
 function addLineLayers(map: maplibregl.Map, source: string, before: string | undefined): void {

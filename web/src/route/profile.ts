@@ -31,7 +31,7 @@ export class ProfileChart extends EventTarget {
   constructor() {
     super();
     this.element = document.createElement("div");
-    this.element.className = "potka-profile";
+    this.element.className = "elevate-profile";
     this.svg = document.createElementNS(NS, "svg");
     this.element.append(this.svg);
     this.cursor = document.createElementNS(NS, "g");

@@ -1,6 +1,6 @@
-# potka
+# elevate
 
-A static hiking map and route planner for Slovenia ("potka" is Slovene for a small trail).
+A static hiking map and route planner for Slovenia.
 
 OSM vector tiles built with tilemaker into PMTiles, drawn by MapLibre GL JS in a port of the
 [Elevate](https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme) Mapsforge theme.
@@ -58,7 +58,7 @@ Each result shows its kind, elevation and nearest town.
 - Ctrl+Z and Ctrl+Shift+Z undo and redo.
 - The side panel shows distance, walking time (DIN 33466), ascent and descent, and an
   elevation profile coloured by trail grade and way type. Elevations come from `dem.pmtiles`.
-- Routing uses potka's own BRouter profile, `web/src/route/potka.brf`, with three options: the
+- Routing uses elevate's own BRouter profile, `web/src/route/elevate.brf`, with three options: the
   hardest allowed trail grade (T1–T6), "reduce climbing", and "shortest" (the profile's
   `shortest_way`: distance alone, any grade; the other two are disabled while it is on). The app
   uploads the profile to BRouter once per visit (`POST /brouter/profile`) and routes with the id
@@ -90,7 +90,7 @@ named `site-data`:
    changing the style.
 3. Run the workflow. The site must stay under the 1 GB Pages limit.
 
-For the custom domain, add `CNAME potka → <user>.github.io` in DNS, then set the domain and
+For the custom domain, add `CNAME elevate → <user>.github.io` in DNS, then set the domain and
 "Enforce HTTPS" in Settings → Pages.
 
 ## Style

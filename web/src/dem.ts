@@ -84,15 +84,15 @@ export function setupDem(maplibre: typeof maplibregl, style: StyleSpecification,
       buffer: 1,
       overzoom: overzoom(z),
     });
-  maplibre.addProtocol("potka-contours", (params, abortController) => {
-    const [z, x, y] = params.url.slice("potka-contours://".length).split("/").map(Number);
+  maplibre.addProtocol("elevate-contours", (params, abortController) => {
+    const [z, x, y] = params.url.slice("elevate-contours://".length).split("/").map(Number);
     const url = contourUrl(z).replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
     return source.contourProtocolV4({ ...params, url }, abortController);
   });
   for (const s of Object.values(style.sources)) {
     const tiles = (s as { tiles?: string[] }).tiles;
     if (tiles?.[0] === "dem://{z}/{x}/{y}") tiles[0] = source.sharedDemProtocolUrl;
-    if (tiles?.[0] === "contours://{z}/{x}/{y}") tiles[0] = "potka-contours://{z}/{x}/{y}";
+    if (tiles?.[0] === "contours://{z}/{x}/{y}") tiles[0] = "elevate-contours://{z}/{x}/{y}";
   }
   return { tile: (z, x, y) => cache.get(z, x, y) };
 }

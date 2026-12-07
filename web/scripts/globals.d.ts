@@ -5,8 +5,8 @@ import type { PlaceSearch } from "../src/search/index.ts";
 
 declare global {
   interface Window {
-    potkaMap?: Map;
-    potkaRoute?: Planner;
-    potkaSearch?: PlaceSearch;
+    elevateMap?: Map;
+    elevateRoute?: Planner;
+    elevateSearch?: PlaceSearch;
   }
 }

@@ -113,7 +113,7 @@ async function step(name: string, action: () => Promise<unknown>) {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        const map = window.potkaMap!;
+        const map = window.elevateMap!;
         if (map.loaded() && !map.isMoving()) {
           // Already idle unless something is still loading; give tiles a frame to start.
           requestAnimationFrame(() => (map.areTilesLoaded() ? resolve() : map.once("idle", () => resolve())));
@@ -133,7 +133,7 @@ const move = (opts: Record<string, unknown>) =>
   page.evaluate(
     (o) =>
       new Promise<void>((resolve) => {
-        const map = window.potkaMap!;
+        const map = window.elevateMap!;
         map.once("moveend", () => resolve());
         map.easeTo({ duration: 1500, ...o });
       }),
@@ -144,7 +144,7 @@ const pan = (x: number, y: number) =>
   page.evaluate(
     (by) =>
       new Promise<void>((resolve) => {
-        const map = window.potkaMap!;
+        const map = window.elevateMap!;
         map.once("moveend", () => resolve());
         map.panBy(by, { duration: 1500 });
       }),
@@ -154,14 +154,14 @@ const pan = (x: number, y: number) =>
 try {
   await step("load (Slovenia, z8)", async () => {
     await page.goto(origin + "/");
-    await page.waitForFunction(() => window.potkaMap?.loaded(), null, { timeout: 60_000 });
+    await page.waitForFunction(() => window.elevateMap?.loaded(), null, { timeout: 60_000 });
   });
   for (const v of views) {
     await step(`${v.id}: fly to z11`, () =>
       page.evaluate(
         (center) =>
           new Promise<void>((resolve) => {
-            const map = window.potkaMap!;
+            const map = window.elevateMap!;
             map.once("moveend", () => resolve());
             map.flyTo({ center, zoom: 11, duration: 2500 });
           }),

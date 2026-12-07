@@ -4,7 +4,7 @@
 //   half  + toolbar, elevation profile, way legend
 //   full  + difficulty settings and the rest, scrolling when taller than the screen
 // Elements mark the stop that first shows them with data-stop="peek" | "half". The sheet moves by
-// transform only; the height it leaves the map is published as --potka-sheet on <html> for the
+// transform only; the height it leaves the map is published as --elevate-sheet on <html> for the
 // controls that sit on top of it (scale bar, undo button).
 
 export type Stop = "peek" | "half" | "full";
@@ -63,7 +63,7 @@ export class BottomSheet {
     if (!PHONE.matches || !this.panel.offsetHeight) {
       this.panel.style.transform = "";
       this.panel.style.overflowY = "";
-      root.style.setProperty("--potka-sheet", "0px");
+      root.style.setProperty("--elevate-sheet", "0px");
       return;
     }
     const full = this.panel.offsetHeight;
@@ -92,7 +92,7 @@ export class BottomSheet {
   /** Shows `visible` px of the sheet. */
   private place(visible: number): void {
     this.panel.style.transform = `translateY(${this.panel.offsetHeight - visible}px)`;
-    document.documentElement.style.setProperty("--potka-sheet", `${Math.round(visible)}px`);
+    document.documentElement.style.setProperty("--elevate-sheet", `${Math.round(visible)}px`);
   }
 
   private onDown(e: PointerEvent): void {
@@ -113,7 +113,7 @@ export class BottomSheet {
     if (!d.moved) {
       d.moved = true;
       this.panel.setPointerCapture(e.pointerId);
-      document.documentElement.classList.add("potka-sheet-dragging");
+      document.documentElement.classList.add("elevate-sheet-dragging");
     }
     // Velocity (px/ms, + is down), smoothed, for the flick at the end.
     const dt = Math.max(1, e.timeStamp - d.t);
@@ -132,7 +132,7 @@ export class BottomSheet {
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
     this.drag = undefined;
-    document.documentElement.classList.remove("potka-sheet-dragging");
+    document.documentElement.classList.remove("elevate-sheet-dragging");
     if (!d.moved) {
       if (!cancelled) this.toggle();
       return;

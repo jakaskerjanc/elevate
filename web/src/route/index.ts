@@ -12,12 +12,14 @@ import { BROUTER_PROFILE, emptyPlan, planFromParams, planFromPoints, planToParam
 import { Planner, type RouteSummary } from "./planner.ts";
 import { ProfileChart } from "./profile.ts";
 import { BottomSheet, PHONE } from "./sheet.ts";
-import potkaProfile from "./potka.brf?raw";
+import elevateProfile from "./elevate.brf?raw";
 import { brouterRouter, BROUTER_URL, limitConcurrency, routingWarning, withFallback } from "./router.ts";
 import { ascentDescent, formatDistance, formatDuration, hikingTime, slopeDistances } from "./stats.ts";
 import { WAY_KINDS, type WayKind } from "./waytype.ts";
 
-const STORAGE_KEY = "potka:route";
+const STORAGE_KEY = "elevate:route";
+/** The key from before the rename; read once so a saved route survives it. */
+const LEGACY_STORAGE_KEY = "potka:route";
 const ROUTE_PARAMS = ["r", "p", "d", "c", "l", "s", "f"];
 
 /**
@@ -27,7 +29,7 @@ const ROUTE_PARAMS = ["r", "p", "d", "c", "l", "s", "f"];
 export function setupRoutePlanner(map: maplibregl.Map, demArchive: Dem, hadView = false): Planner {
   const base = routerBase(new URLSearchParams(location.search).get("brouter"));
   // BRouter is a volunteer server: at most 2 requests at a time.
-  const router = limitConcurrency(withFallback(brouterRouter(base, undefined, { [BROUTER_PROFILE]: potkaProfile })), 2);
+  const router = limitConcurrency(withFallback(brouterRouter(base, undefined, { [BROUTER_PROFILE]: elevateProfile })), 2);
   const dem = new DemSampler(demTileSource(demArchive));
   const planner = new Planner(map, router, dem, loadPlan());
   const chart = new ProfileChart();
@@ -41,7 +43,7 @@ export function setupRoutePlanner(map: maplibregl.Map, demArchive: Dem, hadView 
   });
   // Phone: undo floats over the map, just above the sheet, where the thumb is.
   const undo = document.createElement("button");
-  undo.className = "potka-card potka-fab";
+  undo.className = "elevate-card elevate-fab";
   undo.title = "Undo";
   undo.setAttribute("aria-label", "Undo");
   undo.innerHTML = icon("undo", 22);
@@ -118,7 +120,7 @@ function showPlan(map: maplibregl.Map, plan: Plan, hadView: boolean): void {
   const view = map.getBounds();
   if (hadView && pts.some((p) => view.contains(p))) return;
   // On a phone the sheet is at its peek: keep the route above it.
-  const sheetTop = document.querySelector(".potka-panel:not(.potka-info)")?.getBoundingClientRect().top ?? window.innerHeight;
+  const sheetTop = document.querySelector(".elevate-panel:not(.elevate-info)")?.getBoundingClientRect().top ?? window.innerHeight;
   const padding = PHONE.matches
     ? { top: 70, right: 60, bottom: Math.round(window.innerHeight - sheetTop) + 30, left: 20 }
     : { top: 50, right: 70, bottom: 50, left: 380 };
@@ -129,7 +131,7 @@ function loadPlan(): Plan {
   const fromHash = planFromParams(new URLSearchParams(location.hash.slice(1)));
   if (fromHash) return fromHash;
   try {
-    return planFromParams(new URLSearchParams(localStorage.getItem(STORAGE_KEY) ?? "")) ?? emptyPlan();
+    return planFromParams(new URLSearchParams(localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY) ?? "")) ?? emptyPlan();
   } catch {
     return emptyPlan();
   }
@@ -163,12 +165,12 @@ class ImportedTrack extends EventTarget {
     super();
     this.map = map;
     this.dem = dem;
-    map.addSource("potka-import", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("elevate-import", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
     map.addLayer({
-      id: "potka-import",
+      id: "elevate-import",
       type: "line",
-      source: "potka-import",
+      source: "elevate-import",
       layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": "#B000D6", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 16, 5], "line-opacity": 0.75 },
     }, before);
@@ -192,7 +194,7 @@ class ImportedTrack extends EventTarget {
       coords: withEle, dist, distance, ascent, descent, time: hikingTime(distance, ascent, descent), up, down,
       kinds: [], byKind: {}, pending: 0, failed: [],
     };
-    (this.map.getSource("potka-import") as GeoJSONSource).setData({
+    (this.map.getSource("elevate-import") as GeoJSONSource).setData({
       type: "Feature",
       properties: {},
       geometry: { type: "LineString", coordinates: withEle.map((c) => [c[0], c[1]]) },
@@ -204,7 +206,7 @@ class ImportedTrack extends EventTarget {
 
   clear(): void {
     this.summary = this.track = this.name = undefined;
-    (this.map.getSource("potka-import") as GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
+    (this.map.getSource("elevate-import") as GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
     this.dispatchEvent(new Event("change"));
   }
 }
@@ -227,64 +229,64 @@ const GRADES = [
  */
 const STATS: { key: string; label: string; icon: IconName; value: (s: RouteSummary) => string }[] = [
   { key: "distance", label: "Distance", icon: "distance", value: (s) => withUnit(formatDistance(s.distance)) },
-  { key: "time", label: "Walking time", icon: "time", value: (s) => `<span class="potka-long">${formatDuration(s.time)}</span><span class="potka-short">${clock(s.time)}<span class="potka-unit"> h</span></span>` },
+  { key: "time", label: "Walking time", icon: "time", value: (s) => `<span class="elevate-long">${formatDuration(s.time)}</span><span class="elevate-short">${clock(s.time)}<span class="elevate-unit"> h</span></span>` },
   { key: "gain", label: "Elevation gain", icon: "gain", value: (s) => withUnit(`${Math.round(s.ascent)} m`) },
   { key: "loss", label: "Elevation loss", icon: "loss", value: (s) => withUnit(`${Math.round(s.descent)} m`) },
   { key: "up", label: "Uphill distance", icon: "uphill", value: (s) => withUnit(formatDistance(s.up)) },
   { key: "down", label: "Downhill distance", icon: "downhill", value: (s) => withUnit(formatDistance(s.down)) },
 ];
 /** "12.0 km" → "12.0<span> km</span>" */
-const withUnit = (v: string) => v.replace(/ (\S+)$/, '<span class="potka-unit"> $1</span>');
+const withUnit = (v: string) => v.replace(/ (\S+)$/, '<span class="elevate-unit"> $1</span>');
 /** Walking time as "6:26". */
 const clock = (seconds: number) => {
   const m = Math.round(seconds / 60);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 };
 const statHtml = (s: (typeof STATS)[number]) =>
-  `<div class="potka-stat">${icon(s.icon, 22)}<div><small>${s.label}</small><b data-stat="${s.key}" title="${s.label}">–</b></div></div>`;
+  `<div class="elevate-stat">${icon(s.icon, 22)}<div><small>${s.label}</small><b data-stat="${s.key}" title="${s.label}">–</b></div></div>`;
 
 const iconButton = (act: string, name: IconName, title: string) =>
-  `<button class="potka-icon-btn" data-act="${act}" title="${title}" aria-label="${title}">${icon(name)}</button>`;
+  `<button class="elevate-icon-btn" data-act="${act}" title="${title}" aria-label="${title}">${icon(name)}</button>`;
 
 function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileChart) {
   const element = document.createElement("aside");
-  element.className = "potka-card potka-panel";
+  element.className = "elevate-card elevate-panel";
   element.innerHTML = `
-    <div class="potka-grip" data-grip data-stop="peek" role="button" tabindex="0" aria-expanded="false" aria-label="Show route details"></div>
-    <p class="potka-hint" data-stop="peek">${icon("route", 20)}<span data-hint-text></span></p>
-    <header class="potka-panel-head" data-stop="half">
+    <div class="elevate-grip" data-grip data-stop="peek" role="button" tabindex="0" aria-expanded="false" aria-label="Show route details"></div>
+    <p class="elevate-hint" data-stop="peek">${icon("route", 20)}<span data-hint-text></span></p>
+    <header class="elevate-panel-head" data-stop="half">
       <h1>${icon("route", 20)}Route</h1>
-      <button class="potka-grade-chip" data-act="settings" title="Difficulty limit and routing options"><i data-chip-color></i><span data-chip-text></span></button>
-      <div class="potka-toolbar">
+      <button class="elevate-grade-chip" data-act="settings" title="Difficulty limit and routing options"><i data-chip-color></i><span data-chip-text></span></button>
+      <div class="elevate-toolbar">
         ${iconButton("undo", "undo", "Undo (Ctrl+Z)")}
         ${iconButton("redo", "redo", "Redo (Ctrl+Shift+Z)")}
         ${iconButton("reverse", "reverse", "Reverse direction")}
         ${iconButton("clear", "trash", "Remove all points")}
-        <span class="potka-sep"></span>
+        <span class="elevate-sep"></span>
         ${iconButton("export", "download", "Export GPX")}
-        <label class="potka-icon-btn" title="Import GPX (shown on the map)" aria-label="Import GPX">${icon("upload")}<input type="file" accept=".gpx,application/gpx+xml" hidden></label>
+        <label class="elevate-icon-btn" title="Import GPX (shown on the map)" aria-label="Import GPX">${icon("upload")}<input type="file" accept=".gpx,application/gpx+xml" hidden></label>
       </div>
     </header>
-    <div class="potka-difficulty" data-difficulty>
-      <div class="potka-field-head"><span>Difficulty limit</span><small data-grade-name></small></div>
-      <div class="potka-seg" role="group" aria-label="Hardest trail grade the route may use">${GRADES.map((g, i) => `
+    <div class="elevate-difficulty" data-difficulty>
+      <div class="elevate-field-head"><span>Difficulty limit</span><small data-grade-name></small></div>
+      <div class="elevate-seg" role="group" aria-label="Hardest trail grade the route may use">${GRADES.map((g, i) => `
         <button data-sac="${i + 1}" style="--grade:${g.color}" title="Up to T${i + 1}, ${g.name}">T${i + 1}</button>`).join("")}
       </div>
-      <div class="potka-switches">
-        <label class="potka-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
-        <label class="potka-switch" title="Shortest way on any trail, whatever its grade or climbing"><input type="checkbox" data-shortest><span></span>Shortest</label>
+      <div class="elevate-switches">
+        <label class="elevate-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
+        <label class="elevate-switch" title="Shortest way on any trail, whatever its grade or climbing"><input type="checkbox" data-shortest><span></span>Shortest</label>
       </div>
     </div>
-    <div class="potka-stats potka-stats-main" data-stop="peek">${STATS.slice(0, 4).map(statHtml).join("")}</div>
-    <div class="potka-stats potka-stats-more">${STATS.slice(4).map(statHtml).join("")}</div>
-    <div class="potka-busy" data-busy hidden><span class="potka-spinner"></span>Routing…</div>
-    <section class="potka-chart" data-chart data-stop="half" hidden></section>
-    <div class="potka-legend" data-legend data-stop="half" hidden></div>
-    <div class="potka-alert" data-warn data-stop="peek" role="status" hidden>${icon("warning", 16)}<p><b data-warn-title></b> <span data-warn-detail></span></p></div>
-    <div class="potka-import" data-import data-stop="half" hidden>
-      <i class="potka-import-swatch" aria-hidden="true"></i>
+    <div class="elevate-stats elevate-stats-main" data-stop="peek">${STATS.slice(0, 4).map(statHtml).join("")}</div>
+    <div class="elevate-stats elevate-stats-more">${STATS.slice(4).map(statHtml).join("")}</div>
+    <div class="elevate-busy" data-busy hidden><span class="elevate-spinner"></span>Routing…</div>
+    <section class="elevate-chart" data-chart data-stop="half" hidden></section>
+    <div class="elevate-legend" data-legend data-stop="half" hidden></div>
+    <div class="elevate-alert" data-warn data-stop="peek" role="status" hidden>${icon("warning", 16)}<p><b data-warn-title></b> <span data-warn-detail></span></p></div>
+    <div class="elevate-import" data-import data-stop="half" hidden>
+      <i class="elevate-import-swatch" aria-hidden="true"></i>
       <div><small>Imported track</small><b data-import-name></b></div>
-      <button class="potka-btn" data-act="to-route" title="Simplify the track to about 20 points and route between them">Use as route</button>
+      <button class="elevate-btn" data-act="to-route" title="Simplify the track to about 20 points and route between them">Use as route</button>
       ${iconButton("close-import", "close", "Remove the imported track")}
     </div>`;
   const $ = <T extends Element = HTMLElement>(sel: string) => element.querySelector<T>(sel)!;
@@ -336,7 +338,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     }
     $("[data-grade-name]").textContent = plan.shortest ? "any grade (shortest)" : `up to ${GRADES[plan.sac - 1].name}`;
     $("[data-chip-text]").textContent = plan.shortest ? "Shortest" : `Up to T${plan.sac}`;
-    $("[data-chip-color]").style.background = plan.shortest ? "var(--potka-muted)" : GRADES[plan.sac - 1].color;
+    $("[data-chip-color]").style.background = plan.shortest ? "var(--elevate-muted)" : GRADES[plan.sac - 1].color;
     avoidClimb.checked = plan.avoidClimb;
     avoidClimb.disabled = plan.shortest;
     shortest.checked = plan.shortest;
@@ -384,7 +386,7 @@ function exportGpx(planner: Planner): void {
   const s = planner.summary();
   if (!s?.coords.length) return;
   const date = new Date().toISOString().slice(0, 10);
-  const name = `potka ${date}`;
+  const name = `elevate ${date}`;
   const xml = toGpx({
     name,
     tracks: [{ name, coords: s.coords }],
@@ -395,7 +397,7 @@ function exportGpx(planner: Planner): void {
   });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([xml], { type: "application/gpx+xml" }));
-  a.download = `potka-${date}.gpx`;
+  a.download = `elevate-${date}.gpx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

@@ -1,5 +1,5 @@
-# potka: BRouter's hiking-mountain profile (https://brouter.de/brouter/profiles2/hiking-mountain.brf,
-# by Poutnik, MIT licence as part of BRouter) with three changes, each marked "potka:":
+# elevate: BRouter's hiking-mountain profile (https://brouter.de/brouter/profiles2/hiking-mountain.brf,
+# by Poutnik, MIT licence as part of BRouter) with three changes, each marked "elevate:":
 #  1. highway=via_ferrata is priced like a path, so its SAC grade counts and the grade limit applies
 #     (the original gives every via ferrata a flat cost factor of 2 and ignores the limit);
 #  2. a via ferrata without sac_scale counts as T5, also for the grade limit (BRouter does not know
@@ -38,7 +38,7 @@ assign   path_preference          0.0  # 0.0 as default, try 20.0 to penalize no
 
 #SAC - mountain hiking - see http://wiki.openstreetmap.org/wiki/Key:sac_scale
 
-assign   SAC_scale_limit          6    # potka: was 3 # %SAC_scale_limit% | all paths with sac_scale higher than  SAC_scale_limit are forbidden | [0=avoid any SAC paths, 1=SAC T1, 2=SAC T2, 3=SAC T3, 4=SAC T4, 5=SAC T5, 6=SAC T6]
+assign   SAC_scale_limit          6    # elevate: was 3 # %SAC_scale_limit% | all paths with sac_scale higher than  SAC_scale_limit are forbidden | [0=avoid any SAC paths, 1=SAC T1, 2=SAC T2, 3=SAC T3, 4=SAC T4, 5=SAC T5, 6=SAC T6]
 assign   SAC_scale_preferred      1    # %SAC_scale_preferred% | The same, but the preferred SAC scale level. Level below are slightly, above strongly penalized | [0=avoid any SAC paths, 1=SAC T1, 2=SAC T2, 3=SAC T3, 4=SAC T4, 5=SAC T5, 6=SAC T6]
 
 # assign   SAC_access_penalty       9000 # costfactor 9999 means the most horrible but allowed road.,
@@ -46,7 +46,7 @@ assign   SAC_scale_preferred      1    # %SAC_scale_preferred% | The same, but t
 assign   SAC_access_penalty      999 
                                        # 100000=forbidden. This makes difference if forbidden way is the only option.
 assign  SAC_K1 0.05                    # Penalizing of SAC levels below preferred
-assign  SAC_K2 0.3                     # Penalizing of SAC levels above preferred (potka: was 0.6)
+assign  SAC_K2 0.3                     # Penalizing of SAC levels above preferred (elevate: was 0.6)
 
 #orientation/decision penalties, not used for preferred hiking routes
 assign   turncost_value           0 # not used now
@@ -160,7 +160,7 @@ assign ismuddy      and or isunpaved surface=
 
 assign issidewalk   sidewalk=left|right|both|yes
 
-assign istrack      highway=track|road|path|footway|via_ferrata   # potka: + via_ferrata
+assign istrack      highway=track|road|path|footway|via_ferrata   # elevate: + via_ferrata
 assign ismainroad   highway=motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified
 
 #assign turncost   switch or shortest_way  is_ldhr   0 turncost_value  #v1.5
@@ -201,7 +201,7 @@ assign onewaypenalty = 0
 assign SAC
     if sac_scale= then (
 
-        if highway=via_ferrata then 5   # potka: ungraded via ferratas count as T5
+        if highway=via_ferrata then 5   # elevate: ungraded via ferratas count as T5
         else if mtb:scale=   then 0
 
         else if mtb:scale=6|5     then 5
@@ -222,7 +222,7 @@ assign SAC
         else 0
 
 assign  SAC_scale_access   # if SAC_scale_limit < SAC then true else false
-    # potka: an ungraded via ferrata (counted as T5) is held to the limit too
+    # elevate: an ungraded via ferrata (counted as T5) is held to the limit too
     if and sac_scale= not highway=via_ferrata then true  else equal ( max SAC_scale_limit SAC ) SAC_scale_limit
 
 assign  SAC_scale_penalty

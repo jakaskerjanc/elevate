@@ -22,19 +22,19 @@ export interface PlaceSearch {
 
 export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl: string): PlaceSearch {
   const el = document.createElement("div");
-  el.className = "potka-card potka-search";
+  el.className = "elevate-card elevate-search";
   el.setAttribute("role", "search");
   el.innerHTML = `
-    <div class="potka-search-box">
+    <div class="elevate-search-box">
       ${icon("search", 18)}
       <input type="search" role="combobox" aria-label="Search places" aria-autocomplete="list" aria-expanded="false"
-        aria-controls="potka-search-list" placeholder="Search peaks, huts, places…" autocomplete="off" autocapitalize="off"
+        aria-controls="elevate-search-list" placeholder="Search peaks, huts, places…" autocomplete="off" autocapitalize="off"
         spellcheck="false" enterkeyhint="search">
       <kbd title="Press / or Ctrl+K to search">/</kbd>
-      <button class="potka-icon-btn" data-act="clear" title="Clear" aria-label="Clear the search" hidden>${icon("close", 16)}</button>
+      <button class="elevate-icon-btn" data-act="clear" title="Clear" aria-label="Clear the search" hidden>${icon("close", 16)}</button>
     </div>
-    <ul class="potka-search-list" id="potka-search-list" role="listbox" aria-label="Places" hidden></ul>
-    <p class="potka-search-status" data-status hidden></p>`;
+    <ul class="elevate-search-list" id="elevate-search-list" role="listbox" aria-label="Places" hidden></ul>
+    <p class="elevate-search-status" data-status hidden></p>`;
   document.body.append(el);
   const input = el.querySelector("input")!;
   const list = el.querySelector<HTMLElement>("ul")!;
@@ -65,7 +65,7 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
   const setOpen = (open: boolean) => {
     list.hidden = !open;
     input.setAttribute("aria-expanded", String(open));
-    el.classList.toggle("potka-search-open", open || !status.hidden);
+    el.classList.toggle("elevate-search-open", open || !status.hidden);
   };
   const setActive = (i: number) => {
     active = i;
@@ -94,9 +94,9 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
       ready().then(render, (e: unknown) => {
         showStatus(`Could not load the list of places (${e instanceof Error ? e.message : e}). Type again to retry.`);
         loading = undefined; // try again on the next keystroke
-        el.classList.add("potka-search-open");
+        el.classList.add("elevate-search-open");
       });
-      el.classList.add("potka-search-open");
+      el.classList.add("elevate-search-open");
       return;
     }
     results = index.search(q, LIMIT);
@@ -108,12 +108,12 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
 
   const row = (r: SearchResult, i: number) => {
     const li = document.createElement("li");
-    li.id = `potka-search-opt-${i}`;
+    li.id = `elevate-search-opt-${i}`;
     li.setAttribute("role", "option");
     li.innerHTML = `${icon(KINDS[r.place.kind].icon as IconName, 18)}<div><b></b><small></small></div>
-      <span class="potka-search-ends">
-        <button class="potka-badge potka-badge-start" data-end="start" tabindex="-1" title="Start the route here">A</button>
-        <button class="potka-badge potka-badge-end" data-end="finish" tabindex="-1" title="End the route here">B</button>
+      <span class="elevate-search-ends">
+        <button class="elevate-badge elevate-badge-start" data-end="start" tabindex="-1" title="Start the route here">A</button>
+        <button class="elevate-badge elevate-badge-end" data-end="finish" tabindex="-1" title="End the route here">B</button>
       </span>`;
     for (const b of li.querySelectorAll<HTMLButtonElement>("[data-end]")) {
       b.setAttribute("aria-label", `${b.dataset.end === "start" ? "Start" : "End"} the route at ${r.place.name}`);
@@ -231,9 +231,9 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
       essential: true,
     });
     const pin = document.createElement("div");
-    pin.className = "potka-search-pin";
+    pin.className = "elevate-search-pin";
     marker = new maplibregl.Marker({ element: pin }).setLngLat(place.lngLat).addTo(map);
-    popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 14, maxWidth: "280px", className: "potka-popup" })
+    popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 14, maxWidth: "280px", className: "elevate-popup" })
       .setLngLat(place.lngLat)
       .setDOMContent(placeCard(place))
       .addTo(map);
@@ -241,17 +241,17 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
 
   const placeCard = (place: Place) => {
     const card = document.createElement("div");
-    card.className = "potka-card potka-pop potka-place";
+    card.className = "elevate-card elevate-pop elevate-place";
     card.innerHTML = `
-      <div class="potka-pop-head">${icon(KINDS[place.kind].icon as IconName, 18)}<b></b></div>
-      <div class="potka-pop-meta"></div>
-      <div class="potka-place-actions">
-        <button class="potka-btn" data-act="start" title="Start the route here">${icon("start", 16)}Start here</button>
-        <button class="potka-btn" data-act="finish" title="End the route here">${icon("finish", 16)}Finish here</button>
-        <button class="potka-btn" data-act="add" title="Add as the next point of the route">${icon("plus", 16)}Add to route</button>
+      <div class="elevate-pop-head">${icon(KINDS[place.kind].icon as IconName, 18)}<b></b></div>
+      <div class="elevate-pop-meta"></div>
+      <div class="elevate-place-actions">
+        <button class="elevate-btn" data-act="start" title="Start the route here">${icon("start", 16)}Start here</button>
+        <button class="elevate-btn" data-act="finish" title="End the route here">${icon("finish", 16)}Finish here</button>
+        <button class="elevate-btn" data-act="add" title="Add as the next point of the route">${icon("plus", 16)}Add to route</button>
       </div>`;
     card.querySelector("b")!.textContent = place.name;
-    card.querySelector(".potka-pop-meta")!.textContent = describe(place);
+    card.querySelector(".elevate-pop-meta")!.textContent = describe(place);
     card.addEventListener("click", (e) => {
       const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
       if (!act) return;
@@ -295,8 +295,8 @@ function showEnd(map: maplibregl.Map, points: [number, number][], place: Place):
 function freeArea(map: maplibregl.Map): [number, number, number, number] {
   const c = map.getContainer().getBoundingClientRect();
   let [left, top, right, bottom] = [0, 0, c.width, c.height];
-  const panel = document.querySelector(".potka-panel:not(.potka-info)")?.getBoundingClientRect();
-  const search = document.querySelector(".potka-search")?.getBoundingClientRect();
+  const panel = document.querySelector(".elevate-panel:not(.elevate-info)")?.getBoundingClientRect();
+  const search = document.querySelector(".elevate-search")?.getBoundingClientRect();
   if (panel && panel.width > c.width * 0.6) bottom = Math.min(bottom, panel.top - c.top);
   else if (panel) left = Math.max(left, panel.right - c.left);
   if (search && search.width > c.width * 0.6) top = Math.max(top, search.bottom - c.top);

@@ -10,7 +10,7 @@ const ROUTE = "#0000FF";
 
 const W = 48;
 const H = 14;
-const svg = (body: string) => `<svg class="potka-swatch" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${body}</svg>`;
+const svg = (body: string) => `<svg class="elevate-swatch" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${body}</svg>`;
 const line = (color: string, width: number, extra = "") =>
   `<line x1="2" y1="${H / 2}" x2="${W - 2}" y2="${H / 2}" stroke="${color}" stroke-width="${width}" ${extra}/>`;
 
@@ -28,22 +28,22 @@ const route = (color: string, dots: boolean) =>
       ? line("#FFFFFF", 7, 'stroke-dasharray="0.1 8" stroke-linecap="round"') + line(color, 4.5, 'stroke-dasharray="0.1 8" stroke-linecap="round"')
       : line("#FFFFFF", 7, 'stroke-linecap="round"') + line(color, 4.5, 'stroke-linecap="round"'),
   );
-const marker = (text: string, cls: string) => `<span class="potka-badge ${cls}">${text}</span>`;
+const marker = (text: string, cls: string) => `<span class="elevate-badge ${cls}">${text}</span>`;
 
 const row = (swatch: string, name: string, text = "") =>
   `<li>${swatch}<div><b>${name}</b>${text ? `<span>${text}</span>` : ""}</div></li>`;
 
 const CONTENT = `
-  <header class="potka-panel-head">
+  <header class="elevate-panel-head">
     <h1>${icon("info", 20)}Map &amp; routing</h1>
-    <button class="potka-icon-btn" data-act="close-info" title="Close (Esc)" aria-label="Close">${icon("close")}</button>
+    <button class="elevate-icon-btn" data-act="close-info" title="Close (Esc)" aria-label="Close">${icon("close")}</button>
   </header>
 
   <section>
     <h2>Trail difficulty</h2>
     <p>Paths are coloured by their SAC hiking grade in OpenStreetMap.
     <a href="https://wiki.openstreetmap.org/wiki/Key:sac_scale#Values" target="_blank" rel="noopener">More info</a></p>
-    <ul class="potka-legend-list">
+    <ul class="elevate-legend-list">
       ${row(svg(line("#9C6800", 3)), "Path without a grade")}
       ${row(svg(line("#8A8A8A", 3)), "Footway, paved path")}
       ${row(grade(T.t1, 1), "T1 hiking", "Easy trail; trainers are fine.")}
@@ -59,7 +59,7 @@ const CONTENT = `
   <section>
     <h2>Trail visibility</h2>
     <p>The dash pattern tells how easy the path is to follow on the ground.</p>
-    <ul class="potka-legend-list">
+    <ul class="elevate-legend-list">
       ${row(visibility("26 2"), "Good")}
       ${row(visibility("16 3 3 3"), "Not recorded")}
       ${row(visibility("12 9"), "Intermediate")}
@@ -70,16 +70,16 @@ const CONTENT = `
 
   <section>
     <h2>Your route</h2>
-    <ul class="potka-legend-list">
+    <ul class="elevate-legend-list">
       ${row(route(ROUTE, false), "Routed along trails")}
       ${row(route(ROUTE, true), "Straight line (off-trail)")}
       ${row(route("#D32F2F", true), "Not routed", "Drawn straight; the route panel says why.")}
       ${row(route("#888888", true), "Routing…")}
-      ${row(`<span class="potka-swatch potka-markers">${marker("A", "potka-badge-start")}${marker("1", "potka-badge-via")}${marker("B", "potka-badge-end")}</span>`, "Start, waypoints, finish")}
+      ${row(`<span class="elevate-swatch elevate-markers">${marker("A", "elevate-badge-start")}${marker("1", "elevate-badge-via")}${marker("B", "elevate-badge-end")}</span>`, "Start, waypoints, finish")}
     </ul>
   </section>
 
-  <section class="potka-info-text">
+  <section class="elevate-info-text">
     <h2>How routing works</h2>
     <p><b>Difficulty limit</b> is the hardest grade the route may use; harder trails are avoided unless there
     is no other way. The default, T6, rules nothing out, but easier trails are still preferred: each grade
@@ -112,7 +112,7 @@ export class InfoControl implements maplibregl.IControl {
   onAdd(): HTMLElement {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "potka-info-btn";
+    button.className = "elevate-info-btn";
     button.title = "Legend and how routing works";
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-expanded", "false");
@@ -123,7 +123,7 @@ export class InfoControl implements maplibregl.IControl {
     this.container.append(button);
 
     const panel = document.createElement("aside");
-    panel.className = "potka-card potka-panel potka-info";
+    panel.className = "elevate-card elevate-panel elevate-info";
     panel.hidden = true;
     panel.setAttribute("aria-label", "Map and routing information");
     panel.innerHTML = CONTENT;

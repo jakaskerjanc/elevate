@@ -1,6 +1,6 @@
 # Style licence
 
-The potka map style (`style/src/`, the generated `style.json`, and the images in
+The elevate map style (`style/src/`, the generated `style.json`, and the images in
 `style/elevate-res/`) is based on the **Elevate** Mapsforge theme by Tobias Kühn,
 <https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme>: its colours, line widths,
 dash patterns, zoom rules, area patterns and symbols are ported from Elevate 5.7.
