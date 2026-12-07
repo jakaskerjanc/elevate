@@ -1,12 +1,14 @@
 # elevate: BRouter's hiking-mountain profile (https://brouter.de/brouter/profiles2/hiking-mountain.brf,
-# by Poutnik, MIT licence as part of BRouter) with three changes, each marked "elevate:":
+# by Poutnik, MIT licence as part of BRouter) with four changes, each marked "elevate:":
 #  1. highway=via_ferrata is priced like a path, so its SAC grade counts and the grade limit applies
 #     (the original gives every via ferrata a flat cost factor of 2 and ignores the limit);
 #  2. a via ferrata without sac_scale counts as T5, also for the grade limit (BRouter does not know
 #     via_ferrata_scale);
 #  3. defaults: every grade allowed (SAC_scale_limit 6), and each grade above T1 costs 30 % more
-#     per metre (SAC_K2 0.3, was 0.6: T6 cost 10.5 times T1, now 3.7 times).
-# shortest_way=1 is the app's "Shortest" mode: cost is distance only, any grade (as in the original).
+#     per metre (SAC_K2 0.3, was 0.6: T6 cost 10.5 times T1, now 3.7 times);
+#  4. shortest_way=1 (the app's "Shortest") still holds to SAC_scale_limit: cost is distance only,
+#     but a grade over the limit costs SAC_access_penalty, as in the normal mode (the original
+#     ignores the limit there). consider_elevation still adds its climbing cost.
 # The web app uploads this file to BRouter (POST /brouter/profile) and routes with the id it gets.
 #
 # Walking-Hiking-Mountain/Alpine Hiking profile TEMPLATE
@@ -225,6 +227,9 @@ assign  SAC_scale_access   # if SAC_scale_limit < SAC then true else false
     # elevate: an ungraded via ferrata (counted as T5) is held to the limit too
     if and sac_scale= not highway=via_ferrata then true  else equal ( max SAC_scale_limit SAC ) SAC_scale_limit
 
+# elevate: shortest_way's cost, distance only but within the grade limit
+assign  shortest_cost  add 1 add accesspenalty ( if SAC_scale_access then 0 else SAC_access_penalty )
+
 assign  SAC_scale_penalty
 
     if not SAC_scale_access  then  SAC_access_penalty  # not allowed SAC scale
@@ -295,7 +300,8 @@ else 0.0
 
 assign rawcostfactor # can be <1.0, is treated later
 
-    if shortest_way  then (   add 1 accesspenalty )   else
+    if shortest_way  then shortest_cost  # elevate: was add 1 accesspenalty
+      else
 
   add      nonpath_penalty
   add      accesspenalty
@@ -388,11 +394,12 @@ add town_penalty
   add no_river_penalty
   add noise_penalty
   add trafficpenalty
-if shortest_way  then  ( add 1 accesspenalty )
+if shortest_way  then shortest_cost  # elevate: was add 1 accesspenalty
        else max 1.0 add rawcostfactor2 Offroad_factor_for_road
 
 assign downhillcostfactor
-    if shortest_way  then (   add 1 accesspenalty )   else
+    if shortest_way  then shortest_cost  # elevate: was add 1 accesspenalty
+      else
     max 1.0
     add rawcostfactor2
     add Offroad_factor_for_road
@@ -403,7 +410,8 @@ assign downhillcostfactor
                                                     else 0.0
 
 assign uphillcostfactor
-    if shortest_way  then (   add 1 accesspenalty )   else
+    if shortest_way  then shortest_cost  # elevate: was add 1 accesspenalty
+      else
     max 1.0
     add rawcostfactor2
     add Offroad_factor_for_road

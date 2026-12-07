@@ -245,6 +245,9 @@ const clock = (seconds: number) => {
 const statHtml = (s: (typeof STATS)[number]) =>
   `<div class="elevate-stat">${icon(s.icon, 22)}<div><small>${s.label}</small><b data-stat="${s.key}" title="${s.label}">–</b></div></div>`;
 
+/** A finger rather than a mouse: the start hint says "Tap" instead of "Click". */
+const COARSE = window.matchMedia("(pointer: coarse)");
+
 const iconButton = (act: string, name: IconName, title: string) =>
   `<button class="elevate-icon-btn" data-act="${act}" title="${title}" aria-label="${title}">${icon(name)}</button>`;
 
@@ -253,7 +256,6 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
   element.className = "elevate-card elevate-panel";
   element.innerHTML = `
     <div class="elevate-grip" data-grip data-stop="peek" role="button" tabindex="0" aria-expanded="false" aria-label="Show route details"></div>
-    <p class="elevate-hint" data-stop="peek">${icon("route", 20)}<span data-hint-text></span></p>
     <header class="elevate-panel-head" data-stop="half">
       <h1>${icon("route", 20)}Route</h1>
       <button class="elevate-grade-chip" data-act="settings" title="Difficulty limit and routing options"><i data-chip-color></i><span data-chip-text></span></button>
@@ -274,9 +276,10 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
       </div>
       <div class="elevate-switches">
         <label class="elevate-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
-        <label class="elevate-switch" title="Shortest way on any trail, whatever its grade or climbing"><input type="checkbox" data-shortest><span></span>Shortest</label>
+        <label class="elevate-switch" title="Shortest way within the difficulty limit, without preferring easier or better trails"><input type="checkbox" data-shortest><span></span>Shortest</label>
       </div>
     </div>
+    <p class="elevate-hint" data-stop="peek">${icon("route", 20)}<span data-hint-text></span></p>
     <div class="elevate-stats elevate-stats-main" data-stop="peek">${STATS.slice(0, 4).map(statHtml).join("")}</div>
     <div class="elevate-stats elevate-stats-more">${STATS.slice(4).map(statHtml).join("")}</div>
     <div class="elevate-busy" data-busy hidden><span class="elevate-spinner"></span>Routing…</div>
@@ -311,7 +314,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
   element.addEventListener("click", (e) => {
     const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
     const grade = (e.target as Element).closest<HTMLElement>("[data-sac]")?.dataset.sac;
-    if (grade && !planner.plan.shortest && Number(grade) !== planner.plan.sac) planner.setSac(Number(grade));
+    if (grade && Number(grade) !== planner.plan.sac) planner.setSac(Number(grade));
     if (act === "undo") planner.undo();
     else if (act === "redo") planner.redo();
     else if (act === "reverse") planner.reverse();
@@ -331,22 +334,20 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
 
   const update = (s: RouteSummary | undefined) => {
     const plan = planner.plan;
-    // Shortest ignores the limit and climbing: their controls keep their value but are disabled.
     for (const b of element.querySelectorAll<HTMLButtonElement>("[data-sac]")) {
       b.setAttribute("aria-pressed", String(Number(b.dataset.sac) === plan.sac));
-      b.disabled = plan.shortest;
     }
-    $("[data-grade-name]").textContent = plan.shortest ? "any grade (shortest)" : `up to ${GRADES[plan.sac - 1].name}`;
-    $("[data-chip-text]").textContent = plan.shortest ? "Shortest" : `Up to T${plan.sac}`;
-    $("[data-chip-color]").style.background = plan.shortest ? "var(--elevate-muted)" : GRADES[plan.sac - 1].color;
+    $("[data-grade-name]").textContent = `up to ${GRADES[plan.sac - 1].name}`;
+    $("[data-chip-text]").textContent = `${plan.shortest ? "Shortest, up" : "Up"} to T${plan.sac}`;
+    $("[data-chip-color]").style.background = GRADES[plan.sac - 1].color;
     avoidClimb.checked = plan.avoidClimb;
-    avoidClimb.disabled = plan.shortest;
     shortest.checked = plan.shortest;
     for (const stat of STATS) $(`[data-stat=${stat.key}]`).innerHTML = s?.coords.length ? stat.value(s) : "–";
-    // Phone: before there is anything to total, the strip says how to start instead.
+    // Before there is anything to total, one line says how to start instead.
     const empty = !s?.coords.length && plan.waypoints.length < 2;
     element.toggleAttribute("data-empty", empty);
-    $("[data-hint-text]").textContent = plan.waypoints.length ? "Tap the map to add the next point" : "Tap the map to set the start";
+    const verb = COARSE.matches ? "Tap" : "Click";
+    $("[data-hint-text]").textContent = plan.waypoints.length ? `${verb} the map to add the next point` : `${verb} the map to set the start`;
     $("[data-busy]").hidden = !planner.summary()?.pending;
     $("[data-chart]").hidden = !s?.coords.some((c) => c[2] !== undefined);
 

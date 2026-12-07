@@ -17,8 +17,8 @@
 // 3d. The panel shows the six totals, the elevation chart and the legend of way kinds.
 // 3e. The chart's hover point on the map goes away when the route is undone to nothing.
 // 3f. "Reduce climbing" re-routes with consider_elevation=1 (5 requests); undo is free.
-// 3g. "Shortest" re-routes with shortest_way=1 alone (5 requests), disables the grade buttons and
-//     "Reduce climbing", and is never longer than the normal route; undo is free.
+// 3g. "Shortest" re-routes with shortest_way=1 and the T4 limit (5 requests), leaves the grade
+//     buttons and "Reduce climbing" enabled, and is never longer than the normal route; undo is free.
 // 4. Exports GPX: distance within 1 % of the panel's, elevations on every point.
 // 5. Imports that GPX: same distance (±1 %) and ascent (±10 %).
 // 6. Reloads without the map position (must open zoomed to the route) and with an unreachable
@@ -274,22 +274,22 @@ try {
   s = await settled(page);
   check(brouter.length === r4 && Math.abs(s.distance - d0) < 1 && !(await page.isChecked("[data-avoid-climb]")), "undo turns it off again, 0 requests");
 
-  // 3g. "Shortest": distance alone, any grade; the limit and "Reduce climbing" are disabled.
+  // 3g. "Shortest": distance alone, still within the limit; the other controls stay usable.
   const r5 = brouter.length;
   await page.click(".elevate-switch:has([data-shortest])");
   const short = await settled(page);
   const shortReqs = brouter.slice(r5);
   check(
-    shortReqs.length === 5 && shortReqs.every((u) => u.includes("profile:shortest_way=1") && !u.includes("SAC_scale_limit") && !u.includes("consider_elevation")),
-    `"Shortest" → 5 requests with shortest_way alone (${shortReqs.length})`,
+    shortReqs.length === 5 && shortReqs.every((u) => u.includes("profile:shortest_way=1") && u.includes("profile:SAC_scale_limit=4") && !u.includes("consider_elevation")),
+    `"Shortest" → 5 requests with shortest_way and the T4 limit (${shortReqs.length})`,
   );
   check(short.distance <= d0 + 1, `the shortest route is not longer (${(short.distance / 1000).toFixed(2)} km vs ${(d0 / 1000).toFixed(2)} km)`);
-  check((await page.isDisabled("[data-sac='4']")) && (await page.isDisabled("[data-avoid-climb]")), "grade buttons and \"Reduce climbing\" are disabled");
+  check(!(await page.isDisabled("[data-sac='4']")) && !(await page.isDisabled("[data-avoid-climb]")), "grade buttons and \"Reduce climbing\" stay enabled");
   const r6 = brouter.length;
   await page.keyboard.press("Control+z");
   s = await settled(page);
   check(
-    brouter.length === r6 && Math.abs(s.distance - d0) < 1 && !(await page.isChecked("[data-shortest]")) && !(await page.isDisabled("[data-sac='4']")) && !page.url().includes("l=1"),
+    brouter.length === r6 && Math.abs(s.distance - d0) < 1 && !(await page.isChecked("[data-shortest]")) && !page.url().includes("l=1"),
     "undo turns it off again, 0 requests, controls and link restored",
   );
 

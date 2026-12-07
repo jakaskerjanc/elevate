@@ -103,10 +103,11 @@ describe("SAC limit", () => {
     expect(legSpecs(flat)[0].key).not.toBe(legSpecs(setSac(base, 4))[0].key);
   });
 
-  it("routes by distance alone when shortest, ignoring the limit and climbing, which it keeps", () => {
+  it("routes by distance alone when shortest, still within the limit and with climbing", () => {
     const base = setAvoidClimb(setSac(build(), 4), true);
     const short = setShortest(base, true);
-    expect(legSpecs(short)[0].params).toEqual({ shortest_way: 1 });
+    expect(legSpecs(short)[0].params).toEqual({ SAC_scale_limit: 4, consider_elevation: 1, shortest_way: 1 });
+    expect(legSpecs(setShortest(build(), true))[0].params).toEqual({ shortest_way: 1 });
     expect(legSpecs(short)[0].key).not.toBe(legSpecs(base)[0].key);
     expect(legSpecs(setShortest(short, false))[0]).toEqual(legSpecs(base)[0]);
     const back = planFromParams(new URLSearchParams(planToParams(short)))!;

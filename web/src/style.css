@@ -7,13 +7,21 @@ body,
 
 /* ---- design tokens: one look for the panel, popups, menus and map controls */
 :root {
-  --elevate-font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  --elevate-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* four type sizes: fine print, labels and secondary text, body, values and headings */
+  --elevate-fs-xs: 11px;
+  --elevate-fs-sm: 12px;
+  --elevate-fs-md: 13px;
+  --elevate-fs-lg: 15px;
+  --elevate-font: var(--elevate-fs-md)/1.4 var(--elevate-sans);
   --elevate-text: #1f2328;
   --elevate-muted: #6b717a;
   --elevate-line: #e4e6ea;
   --elevate-surface: #ffffff;
   --elevate-subtle: #f4f5f7;
   --elevate-hover: #eceef1;
+  /* switch track when off, the sheet's grip */
+  --elevate-off: #c9cdd3;
   /* the planned route on the map and its waypoint markers */
   --elevate-route: #0000ff;
   /* an imported GPX track on the map: purple, which no trail, road or area has */
@@ -22,7 +30,7 @@ body,
   --elevate-accent: #3a4048;
   --elevate-start: #2e7d32;
   --elevate-end: #c62828;
-  --elevate-danger: #c62828;
+  --elevate-danger: var(--elevate-end);
   --elevate-warn-bg: #fff4e5;
   --elevate-warn: #8a4b00;
   --elevate-radius: 10px;
@@ -55,7 +63,7 @@ body,
   border-radius: var(--elevate-radius-sm);
   background: var(--elevate-surface);
   color: var(--elevate-text);
-  font: 500 13px/1 system-ui, sans-serif;
+  font: 500 var(--elevate-fs-md)/1 var(--elevate-sans);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.12s, border-color 0.12s;
@@ -63,7 +71,10 @@ body,
 .elevate-btn:hover:not(:disabled) { background: var(--elevate-hover); }
 .elevate-btn:disabled { opacity: 0.45; cursor: default; }
 .elevate-btn-danger { color: var(--elevate-danger); }
-.elevate-btn-danger:hover:not(:disabled) { background: #fdecec; border-color: #f3c2c2; }
+.elevate-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--elevate-danger) 8%, var(--elevate-surface));
+  border-color: color-mix(in srgb, var(--elevate-danger) 30%, var(--elevate-surface));
+}
 
 .elevate-icon-btn {
   display: inline-flex;
@@ -109,7 +120,7 @@ body,
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--elevate-fs-lg);
   font-weight: 650;
 }
 .elevate-panel-head h1 .elevate-icon { color: var(--elevate-route); }
@@ -119,8 +130,8 @@ body,
 .elevate-difficulty { display: flex; flex-direction: column; gap: 8px; }
 .elevate-switches { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .elevate-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.elevate-field-head span { font-size: 11.5px; color: var(--elevate-muted); }
-.elevate-field-head small { font-size: 11.5px; color: var(--elevate-text); }
+.elevate-field-head span { font-size: var(--elevate-fs-sm); color: var(--elevate-muted); }
+.elevate-field-head small { font-size: var(--elevate-fs-sm); color: var(--elevate-text); }
 
 /* Segmented T1-T6 control; each grade underlined in the colour its trails have on the map. */
 .elevate-seg {
@@ -138,7 +149,7 @@ body,
   border-radius: 5px;
   background: transparent;
   color: var(--elevate-muted);
-  font: 600 12.5px/1 system-ui, sans-serif;
+  font: 600 var(--elevate-fs-md)/1 var(--elevate-sans);
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
@@ -153,8 +164,7 @@ body,
   background: var(--grade);
   opacity: 0.55;
 }
-.elevate-seg button:hover:not(:disabled) { background: var(--elevate-hover); color: var(--elevate-text); }
-.elevate-seg button:disabled { opacity: 0.4; cursor: default; }
+.elevate-seg button:hover { background: var(--elevate-hover); color: var(--elevate-text); }
 .elevate-seg button[aria-pressed="true"] {
   background: var(--elevate-surface);
   color: var(--elevate-text);
@@ -166,10 +176,16 @@ body,
 .elevate-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
 .elevate-stat { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .elevate-stat .elevate-icon { color: var(--elevate-muted); }
-.elevate-stat small { display: block; font-size: 11.5px; color: var(--elevate-muted); white-space: nowrap; }
-.elevate-stat b { display: block; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.elevate-stat small { display: block; font-size: var(--elevate-fs-sm); color: var(--elevate-muted); white-space: nowrap; }
+.elevate-stat b { display: block; font-size: var(--elevate-fs-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
 
-.elevate-busy { display: flex; align-items: center; gap: 8px; color: var(--elevate-muted); font-size: 12px; }
+/* Before there is a route, one line says how to start, in place of the totals. */
+.elevate-panel[data-empty] .elevate-stats { display: none; }
+.elevate-panel[data-empty] .elevate-hint { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--elevate-muted); }
+/* The header above already carries the route icon; the phone's peek (no header) shows it. */
+.elevate-hint .elevate-icon { display: none; color: var(--elevate-route); }
+
+.elevate-busy { display: flex; align-items: center; gap: 8px; color: var(--elevate-muted); font-size: var(--elevate-fs-sm); }
 .elevate-spinner {
   width: 12px;
   height: 12px;
@@ -182,7 +198,7 @@ body,
 
 .elevate-chart { border-top: 1px solid var(--elevate-line); padding-top: 10px; }
 
-.elevate-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--elevate-muted); }
+.elevate-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--elevate-fs-xs); color: var(--elevate-muted); }
 .elevate-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .elevate-legend i { width: 14px; height: 4px; border-radius: 2px; }
 .elevate-legend i.dots { background-image: radial-gradient(circle, #fff 0.9px, transparent 1.1px); background-size: 4px 4px; background-position: 0 0; }
@@ -195,7 +211,7 @@ body,
   border-radius: var(--elevate-radius-sm);
   background: var(--elevate-warn-bg);
   color: var(--elevate-warn);
-  font-size: 12px;
+  font-size: var(--elevate-fs-sm);
 }
 .elevate-alert .elevate-icon { margin-top: 1px; }
 .elevate-alert p { margin: 0; }
@@ -206,20 +222,20 @@ body,
   align-items: center;
   gap: 8px;
   padding: 8px 6px 8px 10px;
-  border: 1px solid #ecd3f2;
+  border: 1px solid color-mix(in srgb, var(--elevate-import) 20%, var(--elevate-surface));
   border-radius: var(--elevate-radius-sm);
-  background: #fbf2fd;
+  background: color-mix(in srgb, var(--elevate-import) 5%, var(--elevate-surface));
 }
 /* A short line in the colour the imported track has on the map. */
 .elevate-import-swatch { flex: none; width: 14px; height: 4px; border-radius: 2px; background: var(--elevate-import); opacity: 0.75; }
 .elevate-import > div { flex: 1; min-width: 0; }
-.elevate-import small { display: block; font-size: 11px; color: var(--elevate-muted); }
+.elevate-import small { display: block; font-size: var(--elevate-fs-xs); color: var(--elevate-muted); }
 .elevate-import b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
 /* ---- elevation chart (inside the panel) */
 .elevate-profile { position: relative; height: 130px; }
-.elevate-profile svg { width: 100%; height: 100%; display: block; font: 10.5px system-ui, sans-serif; cursor: crosshair; }
+.elevate-profile svg { width: 100%; height: 100%; display: block; font: var(--elevate-fs-xs) var(--elevate-sans); cursor: crosshair; }
 .elevate-profile .grid { stroke: var(--elevate-line); }
 .elevate-profile .axis { fill: var(--elevate-muted); }
 .elevate-profile .area { fill-opacity: 0.16; }
@@ -239,7 +255,7 @@ body,
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   background: var(--elevate-route);
   color: #fff;
-  font: 700 11px/18px system-ui, sans-serif;
+  font: 700 var(--elevate-fs-xs)/18px var(--elevate-sans);
   text-align: center;
   cursor: pointer;
 }
@@ -267,7 +283,7 @@ body,
   border-radius: 11px;
   background: var(--elevate-route);
   color: #fff;
-  font: 700 11px/1 system-ui, sans-serif;
+  font: 700 var(--elevate-fs-xs)/1 var(--elevate-sans);
 }
 .elevate-badge-start { background: var(--elevate-start); }
 .elevate-badge-end { background: var(--elevate-end); }
@@ -279,7 +295,7 @@ body,
   background: var(--elevate-surface);
   color: var(--elevate-text);
   box-shadow: var(--elevate-shadow);
-  font: 600 12px/1 system-ui, sans-serif;
+  font: 600 var(--elevate-fs-sm)/1 var(--elevate-sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
@@ -301,8 +317,8 @@ body,
 .elevate-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--elevate-surface); }
 .elevate-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--elevate-surface); }
 .elevate-pop { display: flex; flex-direction: column; gap: 8px; min-width: 220px; padding: 12px; }
-.elevate-pop-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.elevate-pop-meta { color: var(--elevate-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.elevate-pop-head { display: flex; align-items: center; gap: 8px; font-size: var(--elevate-fs-lg); }
+.elevate-pop-meta { color: var(--elevate-muted); font-size: var(--elevate-fs-sm); font-variant-numeric: tabular-nums; }
 .elevate-pop-actions { display: flex; }
 .elevate-pop-actions .elevate-btn { flex: 1; }
 
@@ -315,7 +331,7 @@ body,
   width: 30px;
   height: 18px;
   border-radius: 9px;
-  background: #c9cdd3;
+  background: var(--elevate-off);
   transition: background 0.15s;
 }
 .elevate-switch span::after {
@@ -333,7 +349,6 @@ body,
 .elevate-switch input:checked + span { background: var(--elevate-accent); }
 .elevate-switch input:checked + span::after { transform: translateX(12px); }
 .elevate-switch input:focus-visible + span { outline: 2px solid var(--elevate-accent); outline-offset: 1px; }
-.elevate-switch:has(input:disabled) { opacity: 0.45; cursor: default; }
 
 /* ---- right-click menu */
 .elevate-menu {
@@ -354,7 +369,7 @@ body,
   border-radius: var(--elevate-radius-sm);
   background: none;
   color: var(--elevate-text);
-  font: 500 13px/1 system-ui, sans-serif;
+  font: 500 var(--elevate-fs-md)/1 var(--elevate-sans);
   text-align: left;
   cursor: pointer;
 }
@@ -371,15 +386,16 @@ body,
 }
 .elevate-info section { padding-top: 10px; border-top: 1px solid var(--elevate-line); }
 .elevate-info .elevate-panel-head { padding-bottom: 6px; }
-.elevate-info h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.elevate-info .elevate-panel-head h1 .elevate-icon { color: var(--elevate-muted); }
+.elevate-info h2 { margin: 0 0 4px; font-size: var(--elevate-fs-md); font-weight: 650; }
 .elevate-info section h2:not(:first-child) { margin-top: 12px; }
-.elevate-info p { margin: 0 0 14px; color: var(--elevate-muted); font-size: 12px; }
+.elevate-info p { margin: 0 0 14px; color: var(--elevate-muted); font-size: var(--elevate-fs-sm); }
 .elevate-info p b { color: var(--elevate-text); font-weight: 600; }
 .elevate-info a { color: inherit; }
 .elevate-legend-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .elevate-legend-list li { display: flex; align-items: flex-start; gap: 10px; }
-.elevate-legend-list b { display: block; font-size: 12.5px; font-weight: 600; }
-.elevate-legend-list span:not(.elevate-badge):not(.elevate-swatch) { display: block; font-size: 11.5px; color: var(--elevate-muted); }
+.elevate-legend-list b { display: block; font-size: var(--elevate-fs-md); font-weight: 600; }
+.elevate-legend-list span:not(.elevate-badge):not(.elevate-swatch) { display: block; font-size: var(--elevate-fs-sm); color: var(--elevate-muted); }
 .elevate-swatch { flex: none; display: block; width: 48px; height: 14px; margin-top: 1px; }
 .elevate-markers { display: flex; gap: 3px; height: auto; }
 .elevate-markers .elevate-badge { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; border-radius: 8px; }
@@ -398,7 +414,7 @@ body,
   border-color: var(--elevate-muted);
   color: var(--elevate-text);
   background: rgba(255, 255, 255, 0.85);
-  font: 11px system-ui, sans-serif;
+  font: var(--elevate-fs-xs) var(--elevate-sans);
 }
 
 /* ---- place search (top left, the route panel below it; full width at the top on a phone) */
@@ -429,7 +445,7 @@ body,
   outline: none;
   background: transparent;
   color: var(--elevate-text);
-  font: 14px system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: var(--elevate-fs-lg) var(--elevate-sans);
 }
 .elevate-search input::placeholder { color: var(--elevate-muted); }
 .elevate-search input::-webkit-search-cancel-button { display: none; }
@@ -464,9 +480,9 @@ body,
 .elevate-search-list li[aria-selected="true"] { background: var(--elevate-hover); }
 .elevate-search-list .elevate-icon { color: var(--elevate-muted); }
 .elevate-search-list li > div { min-width: 0; }
-.elevate-search-list b { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elevate-search-list b { display: block; font-size: var(--elevate-fs-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .elevate-search-list b i { font-style: normal; font-weight: 400; color: var(--elevate-muted); }
-.elevate-search-list small { display: block; font-size: 11.5px; color: var(--elevate-muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elevate-search-list small { display: block; font-size: var(--elevate-fs-sm); color: var(--elevate-muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A and B buttons on the hovered result (always shown where there is no hover). */
 .elevate-search-ends { display: none; flex: none; gap: 6px; margin-left: auto; }
 .elevate-search-list li:hover .elevate-search-ends { display: flex; }
@@ -481,9 +497,9 @@ body,
 .elevate-search-ends button:hover { filter: brightness(1.12); transform: scale(1.1); }
 @media (hover: none) {
   .elevate-search-ends { display: flex; gap: 8px; }
-  .elevate-search-ends button { width: 30px; height: 30px; font-size: 12px; }
+  .elevate-search-ends button { width: 30px; height: 30px; font-size: var(--elevate-fs-sm); }
 }
-.elevate-search-status { margin: 0; padding: 10px 12px; border-top: 1px solid var(--elevate-line); color: var(--elevate-muted); font-size: 12px; }
+.elevate-search-status { margin: 0; padding: 10px 12px; border-top: 1px solid var(--elevate-line); color: var(--elevate-muted); font-size: var(--elevate-fs-sm); }
 
 /* The picked place: a dot with a ring that pulses a few times. */
 .elevate-search-pin {
@@ -515,19 +531,15 @@ body,
 .elevate-place-actions [data-act="start"] .elevate-icon { color: var(--elevate-start); }
 .elevate-place-actions [data-act="finish"] .elevate-icon { color: var(--elevate-end); }
 
-@media (max-width: 600px) {
-  .elevate-info {
-    top: 10px;
-    bottom: auto;
-    left: 10px;
-    right: 52px;
-    width: auto;
-    max-height: 60%;
-    z-index: 3;
-  }
-}
-.elevate-info .elevate-panel-head h1 .elevate-icon { color: var(--elevate-muted); }
+/* ---- route panel parts only a phone shows (the bottom sheet, src/route/sheet.ts); the
+   start hint shows on every screen while the route is empty */
+.elevate-grip,
+.elevate-hint,
+.elevate-grade-chip,
+.elevate-fab,
+.elevate-short { display: none; }
 
+/* ---- phone */
 @media (max-width: 600px) {
   .elevate-search {
     left: 10px;
@@ -541,20 +553,15 @@ body,
   .elevate-search-list li { padding: 9px 8px; }
   .elevate-info {
     top: 60px;
+    left: 10px;
+    right: 52px;
+    width: auto;
     max-height: calc(100% - 70px);
+    z-index: 3;
   }
   /* No room for both: the open legend takes the screen, the route panel comes back on close. */
   body:has(.elevate-info:not([hidden])) :is(.elevate-panel:not(.elevate-info), .elevate-fab) { display: none; }
-}
 
-/* ---- route panel parts only a phone shows (the bottom sheet, src/route/sheet.ts) */
-.elevate-grip,
-.elevate-hint,
-.elevate-grade-chip,
-.elevate-fab,
-.elevate-short { display: none; }
-
-@media (max-width: 600px) {
   /* One column pinned to the bottom edge; the sheet script slides it to its stops. */
   .elevate-panel:not(.elevate-info) {
     top: auto;
@@ -578,7 +585,7 @@ body,
   .elevate-grip { order: 0; }
   .elevate-hint, .elevate-stats-main { order: 1; }
   /* Routing… sits in the grip row, so the peek does not grow and shrink with each request. */
-  .elevate-busy { position: absolute; top: 5px; right: 16px; z-index: 2; font-size: 11.5px; }
+  .elevate-busy { position: absolute; top: 5px; right: 16px; z-index: 2; font-size: var(--elevate-fs-sm); }
   .elevate-alert { order: 3; }
   .elevate-panel-head { order: 4; }
   .elevate-chart { order: 5; }
@@ -608,7 +615,7 @@ body,
     height: 4px;
     margin-left: -18px;
     border-radius: 2px;
-    background: #c9cdd3;
+    background: var(--elevate-off);
   }
   .elevate-grip:focus-visible { outline: none; }
   .elevate-grip:focus-visible::before { background: var(--elevate-accent); }
@@ -632,22 +639,12 @@ body,
     clip-path: inset(50%);
   }
   .elevate-stats-main b { font-size: 17px; letter-spacing: -0.01em; }
-  .elevate-unit { font-size: 12px; font-weight: 500; color: var(--elevate-muted); }
+  .elevate-unit { font-size: var(--elevate-fs-sm); font-weight: 500; color: var(--elevate-muted); }
   .elevate-stats-main .elevate-long { display: none; }
   .elevate-stats-main .elevate-short { display: inline; }
 
-  /* Before there is a route the strip says how to start. */
-  .elevate-panel[data-empty] .elevate-stats-main { display: none; }
-  .elevate-panel[data-empty] .elevate-hint {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-    padding: 12px 0 2px;
-    color: var(--elevate-muted);
-    font-size: 15px;
-  }
-  .elevate-hint .elevate-icon { color: var(--elevate-route); }
+  .elevate-panel[data-empty] .elevate-hint { padding: 12px 0 2px; font-size: var(--elevate-fs-lg); }
+  .elevate-hint .elevate-icon { display: block; }
 
   /* Toolbar: the difficulty chip in place of the title, then the actions, spread out. */
   .elevate-panel-head { gap: 8px; padding-top: 12px; border-top: 1px solid var(--elevate-line); }
@@ -663,7 +660,7 @@ body,
     border-radius: 18px;
     background: var(--elevate-surface);
     color: var(--elevate-text);
-    font: 600 13.5px/1 system-ui, sans-serif;
+    font: 600 var(--elevate-fs-md)/1 var(--elevate-sans);
     cursor: pointer;
   }
   .elevate-grade-chip i { width: 12px; height: 4px; border-radius: 2px; }
@@ -678,9 +675,9 @@ body,
   .elevate-profile svg { touch-action: pan-y; }
 
   /* Bigger targets for a finger. */
-  .elevate-seg button { height: 40px; font-size: 14px; }
-  .elevate-switch { min-height: 36px; font-size: 14px; }
-  .elevate-field-head span, .elevate-field-head small { font-size: 12.5px; }
+  .elevate-seg button { height: 40px; font-size: var(--elevate-fs-lg); }
+  .elevate-switch { min-height: 36px; font-size: var(--elevate-fs-lg); }
+  .elevate-field-head span, .elevate-field-head small { font-size: var(--elevate-fs-md); }
   .elevate-difficulty { padding-top: 12px; border-top: 1px solid var(--elevate-line); }
   .elevate-stats-more { padding-top: 12px; border-top: 1px solid var(--elevate-line); }
 
