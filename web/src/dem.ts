@@ -58,7 +58,17 @@ export function setupDem(maplibre: typeof maplibregl, style: StyleSpecification,
   const cache = new TileCache(new PMTiles(archiveUrl), 150);
   // worker: false keeps the DEM manager on this thread, where it can read the PMTiles archive.
   // Contour lines are traced here too; a tile takes a few milliseconds.
-  const source = new mlcontour.DemSource({ url: "pmtiles-dem://{z}/{x}/{y}", encoding: "terrarium", maxzoom: DEM_MAXZOOM, sparse: true, worker: false });
+  // timeoutMs: maplibre-contour gives up on a DEM tile after 10 s by default and never retries,
+  // leaving a hole in the hillshading and contours. Right after a deploy the Pages CDN pulls the
+  // archive from origin again and the first range reads can take longer than that.
+  const source = new mlcontour.DemSource({
+    url: "pmtiles-dem://{z}/{x}/{y}",
+    encoding: "terrarium",
+    maxzoom: DEM_MAXZOOM,
+    sparse: true,
+    worker: false,
+    timeoutMs: 60_000,
+  });
   (source.manager as unknown as { getTile: (url: string, ac: AbortController) => Promise<{ data: Blob }> }).getTile = async (url) => {
     const [z, x, y] = url.slice("pmtiles-dem://".length).split("/").map(Number);
     const data = await cache.get(z, x, y);
