@@ -77,6 +77,8 @@ page.on("response", (r) => r.status() >= 400 && problems.push(`HTTP ${r.status()
 page.on("requestfailed", (r) => problems.push(`request failed (${r.failure()?.errorText}): ${r.method()} ${r.url()} ${r.headers()["range"] ?? ""}`));
 
 try {
+  // Hiking routes are off by default in the app (web/src/layers.ts); the references show them.
+  await page.addInitScript(() => localStorage.setItem("potka:layers", JSON.stringify({ routes: true })));
   await page.goto(origin + "/");
   await page.waitForFunction(() => window.potkaMap?.loaded(), null, { timeout: 30_000 });
   // The references are bare map images: hide zoom buttons, scale bar, attribution and the
