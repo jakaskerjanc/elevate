@@ -25,6 +25,7 @@
 // 7. Search "kredarica", pick it with the mouse, "Finish here": the route's end moves there.
 // 8. With only point A set, a guide line runs to the pointer with the straight-line distance
 //    (dashed like a routed leg, dotted with Shift held); it goes when B is set.
+// 9. "Finish here" on an empty map sets B (kept in the link); the next click sets A before it.
 // Writes data/route-check/{route.png,potka.gpx}. Exits 1 on any failure.
 // Env: CHROMIUM (default /usr/bin/chromium).
 import { mkdirSync, readFileSync } from "node:fs";
@@ -356,6 +357,31 @@ try {
   await idle(p2);
   const left = await guideLayers();
   check(await label.isHidden() && left.length === 0, `setting B removes the guide line and the distance${left.length ? ` (${left})` : ""}`);
+
+  // 9. "Finish here" on an empty map sets B; the next click sets A before it.
+  await p2.click("[data-act=clear]");
+  await p2.mouse.click(700, 450, { button: "right" });
+  await p2.locator(".potka-menu [data-act=finish]").click();
+  const loneB = await p2.evaluate(() => ({
+    finish: !!window.potkaRoute!.plan.loneFinish,
+    marker: document.querySelector(".potka-wp")?.textContent,
+    end: !!document.querySelector(".potka-wp.potka-wp-end"),
+    hash: location.hash,
+  }));
+  check(loneB.finish && loneB.marker === "B" && loneB.end && /[#&]f=1(&|$)/.test(loneB.hash),
+    `"Finish here" on an empty map sets the finish, B (marker "${loneB.marker}", link ${loneB.hash.includes("f=1") ? "keeps" : "loses"} it)`);
+  await p2.mouse.move(1000, 620, { steps: 4 });
+  check(await label.isVisible(), `point B only: the pointer shows the distance too ("${await label.textContent()}")`);
+  await p2.mouse.click(1000, 620);
+  await settled(p2);
+  const ab = await p2.evaluate(() => {
+    const pt = window.potkaMap!.unproject([1000, 620]);
+    const w = window.potkaRoute!.plan.waypoints;
+    const order = [...document.querySelectorAll<HTMLElement>(".potka-wp")].sort((x, y) => Number(x.dataset.index) - Number(y.dataset.index));
+    return { n: w.length, first: w[0].lngLat, at: [pt.lng, pt.lat], labels: order.map((e) => e.textContent).join("") };
+  });
+  check(ab.n === 2 && Math.abs(ab.first[0] - ab.at[0]) < 1e-4 && Math.abs(ab.first[1] - ab.at[1]) < 1e-4 && ab.labels === "AB",
+    `the next click sets the start, A, and routes to B (${ab.n} points, markers ${ab.labels})`);
 
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
 } finally {

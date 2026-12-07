@@ -31,6 +31,19 @@ export interface Plan {
   sac: number;
   /** Prefer routes with less climbing. */
   avoidClimb: boolean;
+  /**
+   * The only waypoint is the finish (B), set before any start: the next point added goes before
+   * it, as the start. Only ever set when there is exactly one waypoint.
+   */
+  loneFinish?: true;
+}
+
+/** What a waypoint is to the route: its start (A), its finish (B) or a point between. */
+export type Role = "start" | "finish" | "via";
+export function waypointRole(plan: Plan, index: number): Role {
+  const n = plan.waypoints.length;
+  if (n === 1) return plan.loneFinish ? "finish" : "start";
+  return index === 0 ? "start" : index === n - 1 ? "finish" : "via";
 }
 
 export interface LegSpec {
@@ -50,6 +63,12 @@ const newId = () => `w${nextId++}`;
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 const at = (lngLat: LngLat): LngLat => [round6(lngLat[0]), round6(lngLat[1])];
 
+/** The plan with new waypoints; `loneFinish` is kept only when asked for and there is one point. */
+function withWaypoints(plan: Plan, waypoints: Waypoint[], loneFinish = false): Plan {
+  const { loneFinish: _, ...rest } = plan;
+  return loneFinish && waypoints.length === 1 ? { ...rest, waypoints, loneFinish: true } : { ...rest, waypoints };
+}
+
 export function legSpecs(plan: Plan): LegSpec[] {
   const legs: LegSpec[] = [];
   for (let i = 1; i < plan.waypoints.length; i++) {
@@ -65,17 +84,22 @@ export function legSpecs(plan: Plan): LegSpec[] {
   return legs;
 }
 
-export const addWaypoint = (plan: Plan, lngLat: LngLat, snap = true): Plan => ({
-  ...plan,
-  waypoints: [...plan.waypoints, { id: newId(), lngLat: at(lngLat), snap }],
-});
+/**
+ * Adds a point at the end of the route. With only a finish set, the point is the start instead,
+ * and `snap` sets the leg from it to the finish.
+ */
+export function addWaypoint(plan: Plan, lngLat: LngLat, snap = true): Plan {
+  const point = { id: newId(), lngLat: at(lngLat), snap: true };
+  if (plan.loneFinish) return withWaypoints(plan, [point, { ...plan.waypoints[0], snap }]);
+  return withWaypoints(plan, [...plan.waypoints, { ...point, snap }]);
+}
 
 /** Inserts a waypoint before position `index` (1 = between the first and second). */
 export function insertWaypoint(plan: Plan, index: number, lngLat: LngLat): Plan {
   const waypoints = plan.waypoints.slice();
   // The new point splits a leg; both halves keep that leg's straight/routed mode.
   waypoints.splice(index, 0, { id: newId(), lngLat: at(lngLat), snap: plan.waypoints[index]?.snap ?? true });
-  return { ...plan, waypoints };
+  return withWaypoints(plan, waypoints);
 }
 
 export const moveWaypoint = (plan: Plan, id: string, lngLat: LngLat): Plan => ({
@@ -83,10 +107,13 @@ export const moveWaypoint = (plan: Plan, id: string, lngLat: LngLat): Plan => ({
   waypoints: plan.waypoints.map((w) => (w.id === id ? { ...w, lngLat: at(lngLat) } : w)),
 });
 
-export const removeWaypoint = (plan: Plan, id: string): Plan => ({
-  ...plan,
-  waypoints: plan.waypoints.filter((w) => w.id !== id),
-});
+/** Removes a point. Removing the start of a two-point route leaves its finish, still the finish. */
+export function removeWaypoint(plan: Plan, id: string): Plan {
+  const index = plan.waypoints.findIndex((w) => w.id === id);
+  if (index < 0) return plan;
+  const waypoints = plan.waypoints.filter((w) => w.id !== id);
+  return withWaypoints(plan, waypoints, plan.waypoints.length === 2 ? index === 0 : !!plan.loneFinish);
+}
 
 export const setAvoidClimb = (plan: Plan, avoidClimb: boolean): Plan => ({ ...plan, avoidClimb });
 
@@ -96,28 +123,38 @@ export const setSnap = (plan: Plan, id: string, snap: boolean): Plan => ({
   waypoints: plan.waypoints.map((w) => (w.id === id ? { ...w, snap } : w)),
 });
 
-/** "Start here": moves the start of a route; a single point gets a new start before it. */
+/**
+ * "Start here": moves the start of a route. A single point (start or finish) gets a new start
+ * before it; on an empty map it is the start.
+ */
 export function setStart(plan: Plan, lngLat: LngLat): Plan {
   const w = plan.waypoints;
-  if (w.length >= 2) return { ...plan, waypoints: [{ ...w[0], lngLat: at(lngLat) }, ...w.slice(1)] };
-  return { ...plan, waypoints: [{ id: newId(), lngLat: at(lngLat), snap: true }, ...w] };
+  if (w.length >= 2) return withWaypoints(plan, [{ ...w[0], lngLat: at(lngLat) }, ...w.slice(1)]);
+  return withWaypoints(plan, [{ id: newId(), lngLat: at(lngLat), snap: true }, ...w]);
 }
 
-/** "Finish here": moves the end of a route; with fewer than two points it adds the end. */
+/**
+ * "Finish here": moves the finish of a route (also a lone finish). A lone start gets the finish
+ * after it; on an empty map the point is a finish, and the next point added is the start.
+ */
 export function setFinish(plan: Plan, lngLat: LngLat): Plan {
   const w = plan.waypoints;
-  if (w.length >= 2) return { ...plan, waypoints: [...w.slice(0, -1), { ...w[w.length - 1], lngLat: at(lngLat) }] };
+  if (w.length >= 2 || plan.loneFinish) {
+    return withWaypoints(plan, [...w.slice(0, -1), { ...w[w.length - 1], lngLat: at(lngLat) }], plan.loneFinish);
+  }
+  if (!w.length) return withWaypoints(plan, [{ id: newId(), lngLat: at(lngLat), snap: true }], true);
   return addWaypoint(plan, lngLat);
 }
+
+/** Removes every point. */
+export const clearPlan = (plan: Plan): Plan => withWaypoints(plan, []);
 export const setSac = (plan: Plan, sac: number): Plan => ({ ...plan, sac: Math.min(6, Math.max(1, Math.round(sac))) });
 
 /** Reverses the route; each leg keeps its mode (the straight flag moves to the leg's other end). */
 export function reversePlan(plan: Plan): Plan {
   const w = plan.waypoints;
-  return {
-    ...plan,
-    waypoints: w.map((_, i) => ({ ...w[w.length - 1 - i], snap: i === 0 ? true : w[w.length - i].snap })),
-  };
+  if (w.length === 1) return withWaypoints(plan, [{ ...w[0], snap: true }], !plan.loneFinish);
+  return withWaypoints(plan, w.map((_, i) => ({ ...w[w.length - 1 - i], snap: i === 0 ? true : w[w.length - i].snap })));
 }
 
 export function planFromPoints(points: readonly LngLat[], sac = DEFAULT_SAC, avoidClimb = false): Plan {
@@ -166,8 +203,8 @@ export class History {
 
 /**
  * URL/storage form: r = polyline of the waypoints, d = SAC limit (when not the default),
- * c = 1 to reduce climbing, s = indices of waypoints reached by a straight leg. (Older links
- * may carry p = profile; it is ignored.)
+ * c = 1 to reduce climbing, s = indices of waypoints reached by a straight leg, f = 1 when the
+ * only point is the finish. (Older links may carry p = profile; it is ignored.)
  */
 export function planToParams(plan: Plan): Record<string, string> {
   if (!plan.waypoints.length) return {};
@@ -176,6 +213,7 @@ export function planToParams(plan: Plan): Record<string, string> {
   if (plan.avoidClimb) out.c = "1";
   const straight = plan.waypoints.flatMap((w, i) => (i > 0 && !w.snap ? [i] : []));
   if (straight.length) out.s = straight.join(",");
+  if (plan.loneFinish) out.f = "1";
   return out;
 }
 
@@ -187,7 +225,8 @@ export function planFromParams(params: URLSearchParams): Plan | undefined {
   const sac = Number.isInteger(d) && d >= 1 && d <= 6 ? d : DEFAULT_SAC;
   try {
     const plan = planFromPoints(decodePolyline(r), sac, params.get("c") === "1");
-    return { ...plan, waypoints: plan.waypoints.map((w, i) => (straight.has(i) ? { ...w, snap: false } : w)) };
+    const waypoints = plan.waypoints.map((w, i) => (straight.has(i) ? { ...w, snap: false } : w));
+    return withWaypoints(plan, waypoints, params.get("f") === "1");
   } catch {
     return undefined;
   }

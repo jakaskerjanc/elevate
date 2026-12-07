@@ -49,7 +49,9 @@ Each result shows its kind, elevation and nearest town.
 - Click to add a point, Shift+click for a straight off-trail leg, drag a point to move it,
   click the route to insert one. Clicking a point opens a popup with its elevation, a
   straight-line switch and Delete. Right-click for "Start here" / "Finish here".
-- With only the start set, a line in the route's style follows the mouse and shows the
+- "Finish here" on an empty map sets the finish (B) first; the next click then sets the
+  start (A). Deleting the start of a two-point route likewise leaves the finish as B.
+- With only one end set (A or B), a line in the route's style follows the mouse and shows the
   straight-line distance (dotted while Shift is held, like the leg Shift+click would add).
 - Ctrl+Z and Ctrl+Shift+Z undo and redo.
 - The side panel shows distance, walking time (DIN 33466), ascent and descent, and an

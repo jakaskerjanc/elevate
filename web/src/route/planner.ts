@@ -15,8 +15,8 @@ import type { DemSampler } from "./elevation.ts";
 import { cumulative, distance, type LngLat } from "./geo.ts";
 import { icon } from "./icons.ts";
 import {
-  addWaypoint, History, insertWaypoint, legSpecs, moveWaypoint, removeWaypoint, reversePlan, setAvoidClimb, setFinish,
-  setSac, setSnap, setStart, type LegSpec, type Plan,
+  addWaypoint, clearPlan, History, insertWaypoint, legSpecs, moveWaypoint, removeWaypoint, reversePlan, setAvoidClimb, setFinish,
+  setSac, setSnap, setStart, waypointRole, type LegSpec, type Plan, type Role,
 } from "./plan.ts";
 import { straightRouter, type Leg, type Router } from "./router.ts";
 import { ascentDescent, formatDistance, hikingTime, slopeDistances } from "./stats.ts";
@@ -155,7 +155,7 @@ export class Planner extends EventTarget {
     this.commit(reversePlan(this.plan));
   }
   clear(): void {
-    if (this.plan.waypoints.length) this.commit({ ...this.plan, waypoints: [] });
+    if (this.plan.waypoints.length) this.commit(clearPlan(this.plan));
   }
 
   /** Shows a point of the route (from the profile chart) on the map; undefined hides it. */
@@ -256,7 +256,7 @@ export class Planner extends EventTarget {
   }
 
   /**
-   * With exactly one waypoint: a line from it to the mouse pointer, dashed like a routed leg (or
+   * With exactly one waypoint (a start or a lone finish): a line from it to the mouse pointer, dashed like a routed leg (or
    * dotted like a straight one while Shift is down, as Shift+click would add), and the
    * straight-line distance next to the pointer. Hidden while a popup or menu is open, while the
    * point is dragged, and when the pointer is on the point itself.
@@ -345,11 +345,11 @@ export class Planner extends EventTarget {
       }
       m.setLngLat(w.lngLat);
       const el = m.getElement();
-      const last = i === plan.waypoints.length - 1;
-      el.className = el.className.replace(/ ?potka-wp-(start|end|via)/g, "") + (i === 0 ? " potka-wp-start" : last ? " potka-wp-end" : " potka-wp-via");
-      el.textContent = i === 0 ? "A" : last ? "B" : String(i);
+      const role = waypointRole(plan, i);
+      el.className = el.className.replace(/ ?potka-wp-(start|end|via)/g, "") + ` potka-wp-${ROLE_CLASS[role]}`;
+      el.textContent = badgeText(role, i);
       el.dataset.index = String(i);
-      el.title = `${waypointName(i, plan.waypoints.length)}${w.snap ? "" : " (straight line to here)"} · click for options, drag to move`;
+      el.title = `${waypointName(role, i)}${i > 0 && !w.snap ? " (straight line to here)" : ""} · click for options, drag to move`;
     });
   }
 
@@ -404,13 +404,13 @@ export class Planner extends EventTarget {
     const index = this.plan.waypoints.findIndex((w) => w.id === id);
     if (index < 0) return;
     const w = this.plan.waypoints[index];
-    const n = this.plan.waypoints.length;
+    const role = waypointRole(this.plan, index);
     const el = document.createElement("div");
     el.className = "potka-card potka-pop";
     el.innerHTML = `
       <div class="potka-pop-head">
-        <span class="potka-badge ${badgeClass(index, n)}">${badgeText(index, n)}</span>
-        <b>${waypointName(index, n)}</b>
+        <span class="potka-badge potka-badge-${ROLE_CLASS[role]}">${badgeText(role, index)}</span>
+        <b>${waypointName(role, index)}</b>
       </div>
       <div class="potka-pop-meta"><span data-ele>… m</span> · ${w.lngLat[1].toFixed(5)}, ${w.lngLat[0].toFixed(5)}</div>
       ${index > 0 ? `<label class="potka-switch"><input type="checkbox" data-straight ${w.snap ? "" : "checked"}><span></span>Straight line to here</label>` : ""}
@@ -541,6 +541,6 @@ function addLineLayers(map: maplibregl.Map, source: string, before: string | und
   }, before);
 }
 
-const waypointName = (i: number, n: number) => (i === 0 ? "Start" : i === n - 1 ? "Finish" : `Waypoint ${i}`);
-const badgeText = (i: number, n: number) => (i === 0 ? "A" : i === n - 1 ? "B" : String(i));
-const badgeClass = (i: number, n: number) => (i === 0 ? "potka-badge-start" : i === n - 1 ? "potka-badge-end" : "potka-badge-via");
+const ROLE_CLASS: Record<Role, string> = { start: "start", finish: "end", via: "via" };
+const waypointName = (role: Role, i: number) => (role === "start" ? "Start" : role === "finish" ? "Finish" : `Waypoint ${i}`);
+const badgeText = (role: Role, i: number) => (role === "start" ? "A" : role === "finish" ? "B" : String(i));
