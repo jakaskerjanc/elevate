@@ -271,6 +271,19 @@ body,
 .potka-badge-start { background: var(--potka-start); }
 .potka-badge-end { background: var(--potka-end); }
 
+/* Straight-line distance from a lone waypoint to the pointer (next to the pointer). */
+.potka-guide-label {
+  padding: 4px 8px;
+  border-radius: 11px;
+  background: var(--potka-surface);
+  color: var(--potka-text);
+  box-shadow: var(--potka-shadow);
+  font: 600 12px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* ---- waypoint popup */
 .potka-popup .maplibregl-popup-content {
   padding: 0;

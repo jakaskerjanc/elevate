@@ -1,6 +1,8 @@
 // Route planner: waypoint markers and the route line on the map, routing per leg with a cache,
 // undo/redo, and elevations for the whole route from the DEM. Clicking a waypoint opens its
 // popup (delete, straight leg); right-clicking the map opens a menu (start here, finish here).
+// With only one point set, a guide line runs from it to the mouse pointer with the straight-line
+// distance next to the pointer.
 //
 // Requests: a leg is fetched only when the plan settles (click, drag end, removal, setting
 // change). Legs are cached by their ends and mode, so moving a waypoint re-routes exactly its
@@ -10,14 +12,14 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, MapMouseEvent } from "maplibre-gl";
 import type { Feature, FeatureCollection } from "geojson";
 import type { DemSampler } from "./elevation.ts";
-import { cumulative, type LngLat } from "./geo.ts";
+import { cumulative, distance, type LngLat } from "./geo.ts";
 import { icon } from "./icons.ts";
 import {
   addWaypoint, History, insertWaypoint, legSpecs, moveWaypoint, removeWaypoint, reversePlan, setAvoidClimb, setFinish,
   setSac, setSnap, setStart, type LegSpec, type Plan,
 } from "./plan.ts";
 import { straightRouter, type Leg, type Router } from "./router.ts";
-import { ascentDescent, hikingTime, slopeDistances } from "./stats.ts";
+import { ascentDescent, formatDistance, hikingTime, slopeDistances } from "./stats.ts";
 import { wayKind, type WayKind } from "./waytype.ts";
 
 export interface RouteSummary {
@@ -49,6 +51,8 @@ interface LegState {
 }
 
 const SOURCE = "potka-route";
+/** The guide line from a lone waypoint to the pointer. */
+const GUIDE = "potka-guide";
 /** Purple: no trail, road or area on the map has this colour. */
 const ROUTE_COLOR = "#B000D6";
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -65,6 +69,10 @@ export class Planner extends EventTarget {
   private popup?: maplibregl.Popup;
   private menu?: HTMLElement;
   private overlays: (() => boolean)[] = [];
+  /** The mouse pointer over the map (not touch), and whether Shift is down. */
+  private pointer?: { point: [number, number]; shift: boolean };
+  private dragging = false;
+  private guideLabel: maplibregl.Marker;
   private summaryCache?: RouteSummary;
   private readonly map: maplibregl.Map;
   private readonly router: Router;
@@ -79,7 +87,31 @@ export class Planner extends EventTarget {
     const el = document.createElement("div");
     el.className = "potka-hover";
     this.hover = new maplibregl.Marker({ element: el });
+    const label = document.createElement("div");
+    label.className = "potka-guide-label";
+    this.guideLabel = new maplibregl.Marker({ element: label, anchor: "left", offset: [16, 0] });
     this.addLayers();
+    // Pointer events, not MapLibre's mousemove: a tap on a phone also sends a mousemove, which
+    // would leave a guide line behind.
+    const canvas = map.getCanvasContainer();
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const r = canvas.getBoundingClientRect();
+      this.pointer = { point: [e.clientX - r.left, e.clientY - r.top], shift: e.shiftKey };
+      this.drawGuide();
+    });
+    canvas.addEventListener("pointerleave", () => {
+      this.pointer = undefined;
+      this.drawGuide();
+    });
+    for (const type of ["keydown", "keyup"] as const) {
+      document.addEventListener(type, (e) => {
+        if (e.key !== "Shift" || !this.pointer) return;
+        this.pointer.shift = type === "keydown";
+        this.drawGuide();
+      });
+    }
+    map.on("move", () => this.drawGuide());
     map.on("click", (e) => this.onClick(e));
     map.on("contextmenu", (e) => this.openMenu(e));
     map.on("movestart", () => this.closeMenu());
@@ -183,6 +215,7 @@ export class Planner extends EventTarget {
       this.syncMarkers(plan);
     }
     this.draw(specs);
+    this.drawGuide();
     this.summaryCache = this.summarize(specs);
     this.dispatchEvent(new Event("change"));
   }
@@ -220,6 +253,35 @@ export class Planner extends EventTarget {
       return { type: "Feature", properties: { leg: i, kind }, geometry: { type: "LineString", coordinates: coords } };
     });
     (this.map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
+  }
+
+  /**
+   * With exactly one waypoint: a line from it to the mouse pointer, dashed like a routed leg (or
+   * dotted like a straight one while Shift is down, as Shift+click would add), and the
+   * straight-line distance next to the pointer. Hidden while a popup or menu is open, while the
+   * point is dragged, and when the pointer is on the point itself.
+   */
+  private drawGuide(): void {
+    const source = this.map.getSource(GUIDE) as GeoJSONSource | undefined;
+    if (!source) return;
+    const w = this.plan.waypoints;
+    const p = this.pointer;
+    const from = w.length === 1 && p && !this.dragging && !this.popup && !this.menu ? w[0].lngLat : undefined;
+    const a = from && this.map.project(from);
+    if (!from || !p || !a || Math.hypot(a.x - p.point[0], a.y - p.point[1]) < 14) {
+      source.setData(EMPTY);
+      this.guideLabel.remove();
+      return;
+    }
+    const ll = this.map.unproject(p.point);
+    const to: LngLat = [ll.lng, ll.lat];
+    source.setData({
+      type: "Feature",
+      properties: { kind: p.shift ? "straight" : "routed" },
+      geometry: { type: "LineString", coordinates: [from, to] },
+    });
+    this.guideLabel.getElement().textContent = formatDistance(distance(from, to));
+    this.guideLabel.setLngLat(to).addTo(this.map);
   }
 
   private summarize(specs: LegSpec[]): RouteSummary | undefined {
@@ -296,9 +358,13 @@ export class Planner extends EventTarget {
     el.className = "potka-wp";
     const m = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([0, 0]).addTo(this.map);
     const at = (): LngLat => [m.getLngLat().lng, m.getLngLat().lat];
-    m.on("dragstart", () => this.closeOverlays());
+    m.on("dragstart", () => {
+      this.dragging = true;
+      this.closeOverlays();
+    });
     m.on("drag", () => this.update({ id, lngLat: at() }));
     m.on("dragend", () => {
+      this.dragging = false;
       this.dragUntil = Date.now() + 100;
       this.commit(moveWaypoint(this.plan, id, at()));
     });
@@ -365,6 +431,7 @@ export class Planner extends EventTarget {
       .setLngLat(w.lngLat)
       .setDOMContent(el)
       .addTo(this.map);
+    this.drawGuide();
   }
 
   private openMenu(e: MapMouseEvent): void {
@@ -392,66 +459,23 @@ export class Planner extends EventTarget {
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
     this.menu = menu;
+    this.drawGuide();
   }
 
   private closeMenu(): void {
     this.menu?.remove();
     this.menu = undefined;
+    this.drawGuide();
   }
 
   private addLayers(): void {
     const map = this.map;
     map.addSource(SOURCE, { type: "geojson", data: EMPTY });
+    map.addSource(GUIDE, { type: "geojson", data: EMPTY });
     // Above roads and hiking routes, below every label (the first symbol layer).
     const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-    const kind = (...k: string[]) => ["in", ["get", "kind"], ["literal", k]] as maplibregl.FilterSpecification;
-    // Dashed, so the colour of the trail underneath (T1 orange, T2 blue, ...) shows through the
-    // gaps. Each dash and dot has a thin white edge: a wider white line with the same pattern
-    // underneath. Dash lengths are in line widths, so both lines have fixed widths and the white
-    // pattern is scaled by their ratio to stay aligned. Routed legs are dashes; straight legs,
-    // failed (red) and pending (grey) ones are dots.
-    const W = 5;
-    const EDGE = 8;
-    const fit = (pattern: number[]) => pattern.map((v) => (v * W) / EDGE);
-    const DASH = [2.2, 1.6];
-    const DOT = [0.01, 2];
-    map.addLayer({
-      id: "potka-route-edge",
-      type: "line",
-      source: SOURCE,
-      filter: kind("routed"),
-      layout: { "line-join": "round", "line-cap": "butt" },
-      paint: { "line-color": "#FFFFFF", "line-width": EDGE, "line-dasharray": fit(DASH) },
-    }, before);
-    map.addLayer({
-      id: "potka-route",
-      type: "line",
-      source: SOURCE,
-      filter: kind("routed"),
-      layout: { "line-join": "round", "line-cap": "butt" },
-      paint: { "line-color": ROUTE_COLOR, "line-width": W, "line-dasharray": DASH },
-    }, before);
-    map.addLayer({
-      id: "potka-route-dashed-edge",
-      type: "line",
-      source: SOURCE,
-      filter: kind("straight", "failed", "pending"),
-      layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": "#FFFFFF", "line-width": EDGE, "line-dasharray": fit(DOT) },
-    }, before);
-    map.addLayer({
-      id: "potka-route-dashed",
-      type: "line",
-      source: SOURCE,
-      filter: kind("straight", "failed", "pending"),
-      layout: { "line-join": "round", "line-cap": "round" },
-      paint: {
-        "line-color": ["match", ["get", "kind"], "failed", "#D32F2F", "pending", "#888888", ROUTE_COLOR],
-        "line-width": W,
-        // Round caps turn near-zero dashes into dots.
-        "line-dasharray": DOT,
-      },
-    }, before);
+    addLineLayers(map, SOURCE, before);
+    addLineLayers(map, GUIDE, before);
     // Wide invisible line for hover and click-to-insert.
     map.addLayer({
       id: "potka-route-hit",
@@ -460,6 +484,61 @@ export class Planner extends EventTarget {
       paint: { "line-color": "#000000", "line-width": 14, "line-opacity": 0 },
     }, before);
   }
+}
+
+/**
+ * The route's look, for the route ("potka-route") and the guide line ("potka-guide"): layers
+ * `<source>-edge`, `<source>`, `<source>-dashed-edge` and `<source>-dashed`.
+ */
+function addLineLayers(map: maplibregl.Map, source: string, before: string | undefined): void {
+  const kind = (...k: string[]) => ["in", ["get", "kind"], ["literal", k]] as maplibregl.FilterSpecification;
+  // Dashed, so the colour of the trail underneath (T1 orange, T2 blue, ...) shows through the
+  // gaps. Each dash and dot has a thin white edge: a wider white line with the same pattern
+  // underneath. Dash lengths are in line widths, so both lines have fixed widths and the white
+  // pattern is scaled by their ratio to stay aligned. Routed legs are dashes; straight legs,
+  // failed (red) and pending (grey) ones are dots.
+  const W = 5;
+  const EDGE = 8;
+  const fit = (pattern: number[]) => pattern.map((v) => (v * W) / EDGE);
+  const DASH = [2.2, 1.6];
+  const DOT = [0.01, 2];
+  map.addLayer({
+    id: `${source}-edge`,
+    type: "line",
+    source,
+    filter: kind("routed"),
+    layout: { "line-join": "round", "line-cap": "butt" },
+    paint: { "line-color": "#FFFFFF", "line-width": EDGE, "line-dasharray": fit(DASH) },
+  }, before);
+  map.addLayer({
+    id: source,
+    type: "line",
+    source,
+    filter: kind("routed"),
+    layout: { "line-join": "round", "line-cap": "butt" },
+    paint: { "line-color": ROUTE_COLOR, "line-width": W, "line-dasharray": DASH },
+  }, before);
+  map.addLayer({
+    id: `${source}-dashed-edge`,
+    type: "line",
+    source,
+    filter: kind("straight", "failed", "pending"),
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": "#FFFFFF", "line-width": EDGE, "line-dasharray": fit(DOT) },
+  }, before);
+  map.addLayer({
+    id: `${source}-dashed`,
+    type: "line",
+    source,
+    filter: kind("straight", "failed", "pending"),
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: {
+      "line-color": ["match", ["get", "kind"], "failed", "#D32F2F", "pending", "#888888", ROUTE_COLOR],
+      "line-width": W,
+      // Round caps turn near-zero dashes into dots.
+      "line-dasharray": DOT,
+    },
+  }, before);
 }
 
 const waypointName = (i: number, n: number) => (i === 0 ? "Start" : i === n - 1 ? "Finish" : `Waypoint ${i}`);
