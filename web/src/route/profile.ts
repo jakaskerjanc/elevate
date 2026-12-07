@@ -35,8 +35,15 @@ export class ProfileChart extends EventTarget {
     this.svg = document.createElementNS(NS, "svg");
     this.element.append(this.svg);
     this.cursor = document.createElementNS(NS, "g");
-    this.svg.addEventListener("mousemove", (e) => this.onMove(e));
-    this.svg.addEventListener("mouseleave", () => {
+    // Pointer events: a finger sliding along the chart scrubs it too (the CSS leaves vertical
+    // pans to the page). The point stays marked after the finger lifts.
+    this.svg.addEventListener("pointermove", (e) => this.onMove(e));
+    this.svg.addEventListener("pointerdown", (e) => this.onMove(e));
+    this.svg.addEventListener("pointerup", (e) => {
+      if (e.pointerType !== "mouse") this.pointerX = undefined;
+    });
+    this.svg.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "mouse") return;
       this.pointerX = undefined;
       this.highlight(undefined);
       this.dispatchEvent(new CustomEvent("hover", { detail: null }));
@@ -99,7 +106,7 @@ export class ProfileChart extends EventTarget {
     return { width: this.element.clientWidth, height: this.element.clientHeight };
   }
 
-  private onMove(e: MouseEvent): void {
+  private onMove(e: PointerEvent): void {
     this.pointerX = e.clientX;
     this.pointAt(e.clientX);
   }

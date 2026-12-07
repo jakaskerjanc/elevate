@@ -523,14 +523,6 @@ body,
     max-height: 60%;
     z-index: 3;
   }
-  .potka-panel:not(.potka-info) {
-    top: auto;
-    bottom: 10px;
-    left: 10px;
-    right: 10px;
-    width: auto;
-    max-height: 55%;
-  }
 }
 .potka-info .potka-panel-head h1 .potka-icon { color: var(--potka-muted); }
 
@@ -550,5 +542,176 @@ body,
     max-height: calc(100% - 70px);
   }
   /* No room for both: the open legend takes the screen, the route panel comes back on close. */
-  body:has(.potka-info:not([hidden])) .potka-panel:not(.potka-info) { display: none; }
+  body:has(.potka-info:not([hidden])) :is(.potka-panel:not(.potka-info), .potka-fab) { display: none; }
+}
+
+/* ---- route panel parts only a phone shows (the bottom sheet, src/route/sheet.ts) */
+.potka-grip,
+.potka-hint,
+.potka-grade-chip,
+.potka-fab,
+.potka-short { display: none; }
+
+@media (max-width: 600px) {
+  /* One column pinned to the bottom edge; the sheet script slides it to its stops. */
+  .potka-panel:not(.potka-info) {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: calc(100% - 62px);
+    padding: 0 16px calc(14px + env(safe-area-inset-bottom));
+    gap: 14px;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -2px 14px rgba(16, 24, 40, 0.14), 0 0 0 1px rgba(16, 24, 40, 0.06);
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .potka-sheet-dragging .potka-panel:not(.potka-info) { transition: none; }
+
+  /* Order from the top: what the peek shows, then the half stop, then the rest. */
+  .potka-grip { order: 0; }
+  .potka-hint, .potka-stats-main { order: 1; }
+  /* Routing… sits in the grip row, so the peek does not grow and shrink with each request. */
+  .potka-busy { position: absolute; top: 5px; right: 16px; z-index: 2; font-size: 11.5px; }
+  .potka-alert { order: 3; }
+  .potka-panel-head { order: 4; }
+  .potka-chart { order: 5; }
+  .potka-legend { order: 6; }
+  .potka-import { order: 7; }
+  .potka-difficulty { order: 8; }
+  .potka-stats-more { order: 9; }
+
+  /* The grip: a handle bar, and with the strip below it the part that drags. */
+  .potka-grip {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 22px;
+    margin: 0 -16px -14px;
+    background: var(--potka-surface);
+    border-radius: 16px 16px 0 0;
+    cursor: grab;
+  }
+  .potka-grip::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: #c9cdd3;
+  }
+  .potka-grip:focus-visible { outline: none; }
+  .potka-grip:focus-visible::before { background: var(--potka-accent); }
+  :is(.potka-grip, .potka-stats-main, .potka-hint) { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+  /* The strip: four totals in one row, icon and value, the unit small. */
+  .potka-stats-main {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 12px 0 2px;
+  }
+  .potka-stats-main .potka-stat { gap: 5px; }
+  .potka-stats-main .potka-icon { width: 19px; height: 19px; }
+  /* Labels stay for screen readers. */
+  .potka-stats-main small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .potka-stats-main b { font-size: 17px; letter-spacing: -0.01em; }
+  .potka-unit { font-size: 12px; font-weight: 500; color: var(--potka-muted); }
+  .potka-stats-main .potka-long { display: none; }
+  .potka-stats-main .potka-short { display: inline; }
+
+  /* Before there is a route the strip says how to start. */
+  .potka-panel[data-empty] .potka-stats-main { display: none; }
+  .potka-panel[data-empty] .potka-hint {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 12px 0 2px;
+    color: var(--potka-muted);
+    font-size: 15px;
+  }
+  .potka-hint .potka-icon { color: var(--potka-route); }
+
+  /* Toolbar: the difficulty chip in place of the title, then the actions, spread out. */
+  .potka-panel-head { gap: 8px; padding-top: 12px; border-top: 1px solid var(--potka-line); }
+  .potka-panel-head h1 { display: none; }
+  .potka-grade-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex: none;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--potka-line);
+    border-radius: 18px;
+    background: var(--potka-surface);
+    color: var(--potka-text);
+    font: 600 13.5px/1 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .potka-grade-chip i { width: 12px; height: 4px; border-radius: 2px; }
+  .potka-grade-chip:focus-visible { outline: 2px solid var(--potka-accent); outline-offset: 1px; }
+  .potka-panel[data-sheet="full"] .potka-grade-chip { background: var(--potka-hover); border-color: transparent; }
+  .potka-toolbar { flex: 1; justify-content: flex-end; gap: 0; min-width: 0; }
+  .potka-toolbar .potka-icon-btn { flex: 0 1 40px; min-width: 34px; height: 40px; }
+  .potka-sep { display: none; }
+
+  .potka-chart { border-top: 0; padding-top: 0; }
+  .potka-profile { height: 140px; }
+  .potka-profile svg { touch-action: pan-y; }
+
+  /* Bigger targets for a finger. */
+  .potka-seg button { height: 40px; font-size: 14px; }
+  .potka-switch { min-height: 36px; font-size: 14px; }
+  .potka-field-head span, .potka-field-head small { font-size: 12.5px; }
+  .potka-difficulty { padding-top: 12px; border-top: 1px solid var(--potka-line); }
+  .potka-stats-more { padding-top: 12px; border-top: 1px solid var(--potka-line); }
+
+  /* Undo floats over the map just above the sheet; the scale bar sits on the sheet too. */
+  .potka-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 10px;
+    bottom: calc(var(--potka-sheet, 0px) + 12px);
+    z-index: 2;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--potka-text);
+    cursor: pointer;
+    transition: bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+  }
+  .potka-fab[hidden],
+  body:has(.potka-panel[data-sheet="full"]) .potka-fab { opacity: 0; pointer-events: none; display: flex; }
+  .potka-fab:active { background: var(--potka-hover); }
+  .potka-fab:focus-visible { outline: 2px solid var(--potka-accent); outline-offset: 2px; }
+  .maplibregl-ctrl-bottom-left {
+    bottom: var(--potka-sheet, 0px);
+    transition: bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .potka-sheet-dragging :is(.potka-fab, .maplibregl-ctrl-bottom-left) { transition: none; }
+  body:has(.potka-panel[data-sheet="full"]) .maplibregl-ctrl-bottom-left { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .potka-panel:not(.potka-info), .potka-fab, .maplibregl-ctrl-bottom-left { transition: none !important; }
 }
