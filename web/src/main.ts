@@ -47,6 +47,9 @@ const map = new maplibregl.Map({
   hash: "map",
   // No credits on the map (deliberate); the sources' attribution strings stay in style.json.
   attributionControl: false,
+  // Shift+click adds a point reached in a straight line; MapLibre's Shift+drag box zoom would
+  // swallow those clicks.
+  boxZoom: false,
 });
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new InfoControl());

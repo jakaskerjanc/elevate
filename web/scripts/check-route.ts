@@ -25,7 +25,7 @@
 // 7. Search "kredarica", pick it with the mouse, "Finish here": the route's end moves there.
 // 8. With only point A set, a guide line runs to the pointer with the straight-line distance
 //    (dashed like a routed leg, dotted with Shift held); right-click clears the point (Ctrl+Z
-//    restores it); the line goes when B is set.
+//    restores it); the line goes when B is set. Shift+click then adds a straight leg.
 // 9. "Finish here" on an empty map sets B (kept in the link); the next click sets A before it.
 // 10. Hovering a search result shows A and B buttons; they set the start and the finish.
 // Writes data/route-check/{route.png,potka.gpx}. Exits 1 on any failure.
@@ -365,6 +365,11 @@ try {
   await idle(p2);
   const left = await guideLayers();
   check(await label.isHidden() && left.length === 0, `setting B removes the guide line and the distance${left.length ? ` (${left})` : ""}`);
+  await p2.keyboard.down("Shift");
+  await p2.mouse.click(1150, 450);
+  await p2.keyboard.up("Shift");
+  const snaps = await p2.evaluate(() => window.potkaRoute!.plan.waypoints.map((w) => w.snap));
+  check(snaps.length === 3 && snaps[2] === false, `Shift+click adds a point reached in a straight line (${snaps.length} points, snap ${snaps})`);
 
   // 9. "Finish here" on an empty map sets B; the next click sets A before it.
   await p2.click("[data-act=clear]");

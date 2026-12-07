@@ -236,7 +236,6 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
       </div>
       <label class="potka-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
     </div>
-    <p class="potka-empty" data-empty>Click the map to set the start, then click again to add points. Right-click for <i>Start here</i> and <i>Finish here</i>.</p>
     <div class="potka-stats">${STATS.map((s) => `
       <div class="potka-stat">${icon(s.icon, 22)}<div><small>${s.label}</small><b data-stat="${s.key}">–</b></div></div>`).join("")}
     </div>
@@ -248,8 +247,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
       <div><small>Imported track</small><b data-import-name></b></div>
       <button class="potka-btn" data-act="to-route" title="Simplify the track to about 20 points and route between them">Use as route</button>
       ${iconButton("close-import", "close", "Remove the imported track")}
-    </div>
-    <p class="potka-hint">Click a point for options, drag it to move it, click the route to insert one.</p>`;
+    </div>`;
   const $ = <T extends Element = HTMLElement>(sel: string) => element.querySelector<T>(sel)!;
   $("[data-chart]").append(chart.element);
 
@@ -290,7 +288,6 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     for (const b of element.querySelectorAll<HTMLElement>("[data-sac]")) b.setAttribute("aria-pressed", String(Number(b.dataset.sac) === plan.sac));
     $("[data-grade-name]").textContent = `up to ${GRADES[plan.sac - 1].name}`;
     avoidClimb.checked = plan.avoidClimb;
-    $("[data-empty]").hidden = plan.waypoints.length > 1 || !!imported.summary;
     for (const stat of STATS) $(`[data-stat=${stat.key}]`).textContent = s?.coords.length ? stat.value(s) : "–";
     $("[data-busy]").hidden = !planner.summary()?.pending;
     $("[data-chart]").hidden = !s?.coords.some((c) => c[2] !== undefined);

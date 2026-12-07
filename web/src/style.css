@@ -159,14 +159,6 @@ body,
 .potka-seg button[aria-pressed="true"]::after { opacity: 1; }
 .potka-seg button:focus-visible { outline: 2px solid var(--potka-accent); outline-offset: 1px; }
 
-.potka-empty {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--potka-radius-sm);
-  background: var(--potka-subtle);
-  color: var(--potka-muted);
-}
-
 .potka-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
 .potka-stat { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .potka-stat .potka-icon { color: var(--potka-muted); }
@@ -215,7 +207,6 @@ body,
 .potka-import small { display: block; font-size: 11px; color: var(--potka-muted); }
 .potka-import b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.potka-hint { margin: 0; font-size: 11.5px; color: var(--potka-muted); }
 
 /* ---- elevation chart (inside the panel) */
 .potka-profile { position: relative; height: 130px; }
@@ -371,7 +362,7 @@ body,
 .potka-info .potka-panel-head { padding-bottom: 6px; }
 .potka-info h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
 .potka-info section h2:not(:first-child) { margin-top: 12px; }
-.potka-info p { margin: 0 0 8px; color: var(--potka-muted); font-size: 12px; }
+.potka-info p { margin: 0 0 14px; color: var(--potka-muted); font-size: 12px; }
 .potka-info p b { color: var(--potka-text); font-weight: 600; }
 .potka-info a { color: inherit; }
 .potka-legend-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
