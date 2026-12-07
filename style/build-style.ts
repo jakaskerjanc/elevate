@@ -10,7 +10,6 @@ import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
 import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
 import { labels } from "./src/labels.ts";
-import { routeLabels, routes } from "./src/routes.ts";
 import { usedImages } from "./src/sprites.ts";
 import { DEM, bounds, demSource, hillshade } from "./src/hillshade.ts";
 import { terrainLines, terrainSymbols } from "./src/terrain.ts";
@@ -54,7 +53,7 @@ const style: StyleSpecification = {
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...routes, ...terrainSymbols, ...contourLabels, ...routeLabels, ...labels],
+  layers: [...base, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
 };
 
 const ids = new Set<string>();

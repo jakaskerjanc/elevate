@@ -14,7 +14,6 @@
 		"transportation_name":        { "minzoom": 8,  "maxzoom": 14 },
 		"natural_line":               { "minzoom": 13, "maxzoom": 14 },
 		"piste":                      { "minzoom": 13, "maxzoom": 14 },
-		"hiking_route":               { "minzoom": 7,  "maxzoom": 14, "simplify_below": 13, "simplify_level": 0.0001 },
 
 		"building":          { "minzoom": 13, "maxzoom": 14 },
 

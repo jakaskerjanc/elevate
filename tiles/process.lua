@@ -399,12 +399,7 @@ function relation_scan_function()
 	if Find("type")=="boundary" and Find("boundary")=="administrative" then
 		Accept()
 	end
-	-- potka: hiking route relations, written onto their member ways as the hiking_route layer
-	local route = Find("route")
-	if Find("type")=="route" and (route=="hiking" or route=="foot") then
-		Accept()
-	end
-	-- potka: national parks and protected areas mapped as boundary relations, written as areas
+	-- potka: national parks and protected areas mapped as boundary relations, for their name labels
 	-- by relation_function (tilemaker only builds multipolygon relations by itself)
 	local boundary = Find("boundary")
 	if Find("type")=="boundary" and (boundary=="national_park" or boundary=="protected_area") then
@@ -412,15 +407,13 @@ function relation_scan_function()
 	end
 end
 
--- potka: protected-area boundary relations as 'park' areas
+-- potka: protected-area boundary relations as 'park' label points
 function relation_function()
 	if Find("type")=="boundary" then
 		WritePark(Find("boundary"), "")
 	end
 end
 
--- potka: hiking route networks, most important first
-hikingNetworkRank = { iwn=1, nwn=2, rwn=3, lwn=4 }
 -- potka: OSM sac_scale values as grades 1-6 (T1-T6)
 sacScaleGrade = { hiking=1, mountain_hiking=2, demanding_mountain_hiking=3, alpine_hiking=4, demanding_alpine_hiking=5, difficult_alpine_hiking=6 }
 
@@ -532,31 +525,13 @@ function way_function()
 	--  because otherwise we get multiple renderings where boundaries are coterminous
 	local admin_level = 11
 	local isBoundary = false
-	local hikingNetwork, hikingRef = nil, nil
 	while true do
 		local rel = NextRelation()
 		if not rel then break end
-		if FindInRelation("type") == "route" then
-			-- potka: keep the most important hiking network of the way, and its ref
-			local net = FindInRelation("network")
-			local rank = hikingNetworkRank[net] or 4
-			local ref = FindInRelation("ref")
-			if not hikingNetwork or rank < hikingNetworkRank[hikingNetwork] then
-				hikingNetwork = hikingNetworkRank[net] and net or "lwn"
-				hikingRef = ref
-			elseif rank == hikingNetworkRank[hikingNetwork] and (hikingRef or "") == "" then
-				hikingRef = ref  -- same network: a route with a ref beats one without
-			end
-		elseif FindInRelation("boundary") == "administrative" then
+		if FindInRelation("boundary") == "administrative" then
 			isBoundary = true
 			admin_level = math.min(admin_level, tonumber(FindInRelation("admin_level")) or 11)
 		end
-	end
-	if hikingNetwork then
-		Layer("hiking_route", false)
-		Attribute("network", hikingNetwork)
-		if hikingRef and hikingRef ~= "" then Attribute("ref", hikingRef) end
-		MinZoom(hikingNetworkRank[hikingNetwork] <= 2 and 7 or 11)
 	end
 
 	-- Boundaries in ways
@@ -935,23 +910,10 @@ function WritePOI(class,subclass,rank)
 	-- potka: no layer, indoor or level (unused by the style)
 end
 
--- Write a protected area to the 'park' layer (from a way, a multipolygon or a boundary relation)
+-- Write a protected area's name to the 'park' layer (from a way, a multipolygon or a boundary relation)
 function WritePark(boundary, leisure)
 	if not (boundary=="national_park" or boundary=="protected_area" or leisure=="nature_reserve") then return end
-	Layer("park",true)
-	if leisure=="nature_reserve" then Attribute("class", leisure)
-	elseif boundary=="national_park" then Attribute("class", boundary)
-	elseif boundary=="protected_area" then
-		local protection_title = Find("protection_title")
-		if protection_title~="" then
-			Attribute("class", (protection_title:gsub(" ", "_"):lower()))
-		else
-			Attribute("class", "protected_area")
-		end
-	end
-	SetMinZoomByAreaWithLimit(6)  -- potka: large parks from z6 (Elevate shows them from Z7)
-	SetNameAttributes()
-	-- potka: one label point per park, so its name is not repeated on every tile
+	-- potka: only one label point per named park (the map draws no park areas)
 	if HasNames() then
 		LayerAsCentroid("park")
 		Attribute("class", "label")

@@ -24,8 +24,6 @@ export const palette = {
   pitchLine: "#6FC13D",
   parking: "#FFFFD1",
   parkingLine: "#E9DD72",
-  protectedLow: "#60C0FFBF",
-  protectedLine: "#909DFF9C",
 
   // water
   water: "#B3DDFF",
@@ -65,16 +63,6 @@ export const palette = {
   // via ferratas: grey chain on highway=via_ferrata, grey bars on anything with a via ferrata grade
   viaFerrata: "#666666",
   viaFerrataBar: "#888888",
-
-  // hiking routes (local, regional, national, international)
-  routeLwn: "#F0FF00",
-  routeRwn: "#00FF50",
-  routeNwn: "#FF4080",
-  routeIwn: "#2060FF",
-  routeLwnText: "#999900",
-  routeRwnText: "#009900",
-  routeNwnText: "#CC0048",
-  routeIwnText: "#0040FF",
 
   // railways and aerialways
   rail: "#333333",

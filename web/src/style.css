@@ -385,21 +385,6 @@ body,
 .potka-markers .potka-badge { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; border-radius: 8px; }
 .maplibregl-ctrl-group .potka-info-btn { display: flex; align-items: center; justify-content: center; color: var(--potka-text); }
 .maplibregl-ctrl-group .potka-info-btn[aria-expanded="true"] { background: var(--potka-hover); }
-.maplibregl-ctrl-group .potka-layers-btn { display: flex; align-items: center; justify-content: center; color: var(--potka-text); }
-.maplibregl-ctrl-group .potka-layers-btn[aria-expanded="true"] { background: var(--potka-hover); }
-
-/* ---- map layers card (beside its button) */
-.potka-layers {
-  position: absolute;
-  z-index: 5;
-  width: 250px;
-  padding: 6px;
-}
-.potka-layers .potka-switch { align-items: flex-start; gap: 10px; padding: 8px; border-radius: var(--potka-radius-sm); }
-.potka-layers .potka-switch:hover { background: var(--potka-subtle); }
-.potka-layers .potka-switch span { margin-top: 1px; }
-.potka-layers b { display: block; font-weight: 600; }
-.potka-layers small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--potka-muted); }
 
 /* ---- MapLibre controls in the same style */
 .maplibregl-ctrl-group:not(:empty) {

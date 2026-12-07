@@ -6,7 +6,6 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { setupDem } from "./dem.ts";
 import { InfoControl } from "./info.ts";
-import { applyLayerChoices, LayersControl } from "./layers.ts";
 import { setupRoutePlanner } from "./route/index.ts";
 import type { Planner } from "./route/planner.ts";
 import { setupPlaceSearch, type PlaceSearch } from "./search/index.ts";
@@ -35,7 +34,7 @@ function resolveRelativeUrls(style: StyleSpecification): StyleSpecification {
   return style;
 }
 
-const style = applyLayerChoices(resolveRelativeUrls(await (await fetch("style.json")).json()));
+const style = resolveRelativeUrls(await (await fetch("style.json")).json());
 const dem = setupDem(maplibregl, style, new URL("tiles/dem.pmtiles", document.baseURI).href);
 
 // Read before the map writes its own position into the hash.
@@ -55,7 +54,6 @@ const map = new maplibregl.Map({
   boxZoom: false,
 });
 map.addControl(new maplibregl.NavigationControl());
-map.addControl(new LayersControl());
 map.addControl(new InfoControl());
 map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
 

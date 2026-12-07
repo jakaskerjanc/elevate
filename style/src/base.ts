@@ -164,35 +164,8 @@ export const base: Layer[] = [
 ];
 
 // Drawn above water and waterways, below buildings and roads.
-const PARK = { source: SOURCE, "source-layer": "park" } as const;
 export const specialAreas: Layer[] = [
   fill("landuse-military", LANDUSE, classIn("military"), "#10DF003F", zooms(12)),
   pattern("landuse-military-pattern", LANDUSE, classIn("military"), "p_military", { 12: 16, 14: 32, 15: 64 }, zooms(12)),
   outline("landuse-military-outline", LANDUSE, classIn("military"), "#48A82622", 0.7, zooms(15)),
-
-  { id: "protected-area-z7", type: "fill", ...PARK, ...zooms(7, 7), paint: { "fill-color": argb("#80C0FFBF"), "fill-antialias": false } },
-  { id: "protected-area-low", type: "fill", ...PARK, ...zooms(8, 10), paint: { "fill-color": argb(c.protectedLow), "fill-antialias": false } },
-  {
-    id: "protected-area-pattern",
-    type: "fill",
-    ...PARK,
-    ...zooms(8),
-    paint: {
-      "fill-pattern": [
-        "step", ["zoom"],
-        img("p_nature-reserve", 16),
-        mz(14), img("p_nature-reserve", 32),
-        mz(15), img("p_nature-reserve", 64),
-        mz(16), img("p_nature-reserve-thin", 128),
-      ] as never,
-    },
-  },
-  {
-    id: "protected-area-outline",
-    type: "line",
-    ...PARK,
-    ...zooms(15),
-    layout: { "line-join": "round" },
-    paint: mfLine(c.protectedLine, 0.7, { dash: [15, 5, 5, 5] }),
-  },
 ];

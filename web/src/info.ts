@@ -6,7 +6,6 @@ import { icon } from "./route/icons.ts";
 
 // Colours as the style draws them (style/src/palette.ts).
 const T = { t1: "#FFAA00", t2: "#3052FF", t3: "#FF0000", t4: "#000000" };
-const NETWORK = { lwn: "#F0FF00", rwn: "#00FF50", nwn: "#FF4080", iwn: "#2060FF" };
 const ROUTE = "#0000FF";
 
 const W = 48;
@@ -23,8 +22,6 @@ const grade = (color: string, level: number) =>
   );
 const ferrata = svg(line("#FFFFFF", 6, 'stroke-dasharray="5 7" stroke-dashoffset="-2"') + line("#888888", 5, 'stroke-dasharray="4 8" stroke-dashoffset="-2.5"') + line("#666666", 1.5, 'stroke-dasharray="2 2"'));
 const visibility = (dash: string) => svg(line("#3a4048", 2.5, `stroke-dasharray="${dash}"`));
-const network = (color: string) =>
-  svg(`<line x1="2" y1="${H / 2 - 2}" x2="${W - 2}" y2="${H / 2 - 2}" stroke="${color}" stroke-opacity=".85" stroke-width="5"/>` + line("#9C6800", 2, 'transform="translate(0 2)"'));
 const route = (color: string, dots: boolean) =>
   svg(
     dots
@@ -70,16 +67,6 @@ const CONTENT = `
     </ul>
   </section>
 
-  <section>
-    <h2>Marked hiking routes</h2>
-    <p>A coloured band along a path marks a waymarked route.</p>
-    <ul class="potka-legend-list">
-      ${row(network(NETWORK.lwn), "Local")}
-      ${row(network(NETWORK.rwn), "Regional")}
-      ${row(network(NETWORK.nwn), "National", "e.g. Slovenska planinska pot")}
-      ${row(network(NETWORK.iwn), "International", "e.g. E-paths, Via Alpina")}
-    </ul>
-  </section>
 
   <section>
     <h2>Your route</h2>

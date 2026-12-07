@@ -22,7 +22,6 @@ const paths = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  layers: '<path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12 9.5 5 9.5-5"/><path d="m2.5 16 9.5 5 9.5-5"/>',
   // place kinds (search results)
   peak: '<path d="M2 20 9.5 6.5 14 14l2.5-3.5L22 20z"/><path d="m7.4 10.3 2.1 1.7 2-1.6"/>',
   pass: '<path d="M2 20 7 6l5 8 5-8 5 14"/><path d="M12 17.5v2.5"/>',

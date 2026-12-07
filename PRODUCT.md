@@ -24,8 +24,8 @@ what the trail turns out to be.
 ## Positioning
 
 - **Alpine-grade map detail.** Cartography ported from the Elevate Mapsforge theme: paths
-  coloured by SAC grade (T1–T6), dash patterns for trail visibility, bands for marked routes
-  by network, lidar-based contours and hillshading.
+  coloured by SAC grade (T1–T6), dash patterns for trail visibility, lidar-based
+  contours and hillshading.
 - **Grade-aware routing.** Routes are capped at a chosen hardest SAC grade, with an option to
   reduce climbing; times follow DIN 33466, and the elevation profile is coloured by grade and
   way type.
@@ -49,8 +49,7 @@ what the trail turns out to be.
 - Hosted on GitHub Pages; tiles live on a GitHub Release, the site is about 530 MB.
 - UI language is English. (The page's `lang` attribute is currently `sl`.)
 - Desktop is the target; a phone layout is a nice-to-have, not a requirement.
-- Terminology: SAC grades T1–T6, trail visibility, marked routes (local / regional /
-  national / international), A for start, B for finish, numbered waypoints, "straight line
+- Terminology: SAC grades T1–T6, trail visibility, A for start, B for finish, numbered waypoints, "straight line
   (off-trail)" legs.
 
 ## Brand Commitments
