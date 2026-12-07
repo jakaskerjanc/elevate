@@ -2,9 +2,11 @@
 # by Poutnik, MIT licence as part of BRouter) with three changes, each marked "potka:":
 #  1. highway=via_ferrata is priced like a path, so its SAC grade counts and the grade limit applies
 #     (the original gives every via ferrata a flat cost factor of 2 and ignores the limit);
-#  2. a via ferrata without sac_scale counts as T5 (BRouter does not know via_ferrata_scale);
+#  2. a via ferrata without sac_scale counts as T5, also for the grade limit (BRouter does not know
+#     via_ferrata_scale);
 #  3. defaults: every grade allowed (SAC_scale_limit 6), and each grade above T1 costs 30 % more
 #     per metre (SAC_K2 0.3, was 0.6: T6 cost 10.5 times T1, now 3.7 times).
+# shortest_way=1 is the app's "Shortest" mode: cost is distance only, any grade (as in the original).
 # The web app uploads this file to BRouter (POST /brouter/profile) and routes with the id it gets.
 #
 # Walking-Hiking-Mountain/Alpine Hiking profile TEMPLATE
@@ -220,7 +222,8 @@ assign SAC
         else 0
 
 assign  SAC_scale_access   # if SAC_scale_limit < SAC then true else false
-    if sac_scale= then true  else equal ( max SAC_scale_limit SAC ) SAC_scale_limit
+    # potka: an ungraded via ferrata (counted as T5) is held to the limit too
+    if and sac_scale= not highway=via_ferrata then true  else equal ( max SAC_scale_limit SAC ) SAC_scale_limit
 
 assign  SAC_scale_penalty
 

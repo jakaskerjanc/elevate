@@ -6,8 +6,9 @@ import { decodePolyline, encodePolyline, type LngLat } from "./geo.ts";
 /**
  * Every routed leg uses potka's own BRouter profile (potka.brf, uploaded by the router): BRouter's
  * hiking-mountain with via ferratas graded like paths and a milder penalty for harder grades. Its
- * two settings are the user's choices: the hardest trail grade (SAC_scale_limit) and whether to
- * reduce climbing (consider_elevation). Off-trail legs are straight lines, chosen per waypoint.
+ * settings are the user's choices: the hardest trail grade (SAC_scale_limit) and whether to
+ * reduce climbing (consider_elevation), or instead the shortest way on any trail (shortest_way).
+ * Off-trail legs are straight lines, chosen per waypoint.
  */
 export const BROUTER_PROFILE = "potka";
 /**
@@ -31,6 +32,11 @@ export interface Plan {
   sac: number;
   /** Prefer routes with less climbing. */
   avoidClimb: boolean;
+  /**
+   * Shortest way on any trail: distance alone counts. `sac` and `avoidClimb` are then ignored,
+   * and kept for when it is turned off.
+   */
+  shortest: boolean;
   /**
    * The only waypoint is the finish (B), set before any start: the next point added goes before
    * it, as the start. Only ever set when there is exactly one waypoint.
@@ -56,7 +62,7 @@ export interface LegSpec {
   params: Record<string, number>;
 }
 
-export const emptyPlan = (sac = DEFAULT_SAC, avoidClimb = false): Plan => ({ waypoints: [], sac, avoidClimb });
+export const emptyPlan = (sac = DEFAULT_SAC, avoidClimb = false, shortest = false): Plan => ({ waypoints: [], sac, avoidClimb, shortest });
 
 let nextId = 1;
 const newId = () => `w${nextId++}`;
@@ -76,7 +82,8 @@ export function legSpecs(plan: Plan): LegSpec[] {
     const to = plan.waypoints[i].lngLat;
     const mode = plan.waypoints[i].snap ? BROUTER_PROFILE : "straight";
     const params: Record<string, number> = {};
-    if (mode !== "straight") {
+    if (mode !== "straight" && plan.shortest) params.shortest_way = 1;
+    else if (mode !== "straight") {
       if (plan.sac !== PROFILE_SAC) params.SAC_scale_limit = plan.sac;
       if (plan.avoidClimb) params.consider_elevation = 1;
     }
@@ -118,6 +125,7 @@ export function removeWaypoint(plan: Plan, id: string): Plan {
 }
 
 export const setAvoidClimb = (plan: Plan, avoidClimb: boolean): Plan => ({ ...plan, avoidClimb });
+export const setShortest = (plan: Plan, shortest: boolean): Plan => ({ ...plan, shortest });
 
 /** Straight (snap false) or routed leg into a waypoint. */
 export const setSnap = (plan: Plan, id: string, snap: boolean): Plan => ({
@@ -159,8 +167,8 @@ export function reversePlan(plan: Plan): Plan {
   return withWaypoints(plan, w.map((_, i) => ({ ...w[w.length - 1 - i], snap: i === 0 ? true : w[w.length - i].snap })));
 }
 
-export function planFromPoints(points: readonly LngLat[], sac = DEFAULT_SAC, avoidClimb = false): Plan {
-  return points.reduce((p, c) => addWaypoint(p, c), emptyPlan(sac, avoidClimb));
+export function planFromPoints(points: readonly LngLat[], sac = DEFAULT_SAC, avoidClimb = false, shortest = false): Plan {
+  return points.reduce((p, c) => addWaypoint(p, c), emptyPlan(sac, avoidClimb, shortest));
 }
 
 /** Undo/redo over plan snapshots. */
@@ -205,7 +213,8 @@ export class History {
 
 /**
  * URL/storage form: r = polyline of the waypoints, d = SAC limit (when not the default),
- * c = 1 to reduce climbing, s = indices of waypoints reached by a straight leg, f = 1 when the
+ * c = 1 to reduce climbing, l = 1 for the shortest way (length only), s = indices of waypoints
+ * reached by a straight leg, f = 1 when the
  * only point is the finish. (Older links may carry p = profile; it is ignored.)
  */
 export function planToParams(plan: Plan): Record<string, string> {
@@ -213,6 +222,7 @@ export function planToParams(plan: Plan): Record<string, string> {
   const out: Record<string, string> = { r: encodePolyline(plan.waypoints.map((w) => w.lngLat)) };
   if (plan.sac !== DEFAULT_SAC) out.d = String(plan.sac);
   if (plan.avoidClimb) out.c = "1";
+  if (plan.shortest) out.l = "1";
   const straight = plan.waypoints.flatMap((w, i) => (i > 0 && !w.snap ? [i] : []));
   if (straight.length) out.s = straight.join(",");
   if (plan.loneFinish) out.f = "1";
@@ -226,7 +236,7 @@ export function planFromParams(params: URLSearchParams): Plan | undefined {
   const d = Number(params.get("d"));
   const sac = Number.isInteger(d) && d >= 1 && d <= 6 ? d : DEFAULT_SAC;
   try {
-    const plan = planFromPoints(decodePolyline(r), sac, params.get("c") === "1");
+    const plan = planFromPoints(decodePolyline(r), sac, params.get("c") === "1", params.get("l") === "1");
     const waypoints = plan.waypoints.map((w, i) => (straight.has(i) ? { ...w, snap: false } : w));
     return withWaypoints(plan, waypoints, params.get("f") === "1");
   } catch {

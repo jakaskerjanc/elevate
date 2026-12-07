@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addWaypoint, clearPlan, emptyPlan, History, insertWaypoint, legSpecs, moveWaypoint, planFromParams, planFromPoints,
-  planToParams, removeWaypoint, reversePlan, setAvoidClimb, setFinish, setSac, setStart, waypointRole, type Plan,
+  planToParams, removeWaypoint, reversePlan, setAvoidClimb, setFinish, setSac, setShortest, setStart, waypointRole, type Plan,
 } from "../src/route/plan.ts";
 import type { LngLat } from "../src/route/geo.ts";
 
@@ -101,6 +101,17 @@ describe("SAC limit", () => {
     const flat = setAvoidClimb(setSac(base, 4), true);
     expect(legSpecs(flat)[0].params).toEqual({ SAC_scale_limit: 4, consider_elevation: 1 });
     expect(legSpecs(flat)[0].key).not.toBe(legSpecs(setSac(base, 4))[0].key);
+  });
+
+  it("routes by distance alone when shortest, ignoring the limit and climbing, which it keeps", () => {
+    const base = setAvoidClimb(setSac(build(), 4), true);
+    const short = setShortest(base, true);
+    expect(legSpecs(short)[0].params).toEqual({ shortest_way: 1 });
+    expect(legSpecs(short)[0].key).not.toBe(legSpecs(base)[0].key);
+    expect(legSpecs(setShortest(short, false))[0]).toEqual(legSpecs(base)[0]);
+    const back = planFromParams(new URLSearchParams(planToParams(short)))!;
+    expect(back).toMatchObject({ shortest: true, sac: 4, avoidClimb: true });
+    expect(planToParams(base).l).toBeUndefined();
   });
 });
 

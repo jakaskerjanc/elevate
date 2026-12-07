@@ -101,6 +101,8 @@ const CONTENT = `
     grade too; one without a grade counts as T5.</p>
     <p><b>Reduce climbing</b> makes every metre up or down cost about as much as 7 m of walking, so the
     route takes a longer way when it saves enough height. It cannot lower the climb to a point you chose.</p>
+    <p><b>Shortest</b> takes the shortest way on any trail, whatever its grade or climbing: distance is
+    all that counts. The difficulty limit and "Reduce climbing" are off while it is on.</p>
     <p><b>Off-trail:</b> Shift+click adds a point reached in a straight line; the switch in a point's
     popup does the same for an existing point.</p>
     <h2>Times and elevations</h2>

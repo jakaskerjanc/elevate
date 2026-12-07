@@ -17,7 +17,7 @@ import { ascentDescent, formatDistance, formatDuration, hikingTime, slopeDistanc
 import { WAY_KINDS, type WayKind } from "./waytype.ts";
 
 const STORAGE_KEY = "potka:route";
-const ROUTE_PARAMS = ["r", "p", "d", "c", "s"];
+const ROUTE_PARAMS = ["r", "p", "d", "c", "l", "s", "f"];
 
 /**
  * `?brouter=<url>` points the planner at another BRouter server (a local one, or a test).
@@ -236,7 +236,10 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
       <div class="potka-seg" role="group" aria-label="Hardest trail grade the route may use">${GRADES.map((g, i) => `
         <button data-sac="${i + 1}" style="--grade:${g.color}" title="Up to T${i + 1}, ${g.name}">T${i + 1}</button>`).join("")}
       </div>
-      <label class="potka-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
+      <div class="potka-switches">
+        <label class="potka-switch" title="Prefer a longer way when it saves enough metres up and down"><input type="checkbox" data-avoid-climb><span></span>Reduce climbing</label>
+        <label class="potka-switch" title="Shortest way on any trail, whatever its grade or climbing"><input type="checkbox" data-shortest><span></span>Shortest</label>
+      </div>
     </div>
     <div class="potka-stats">${STATS.map((s) => `
       <div class="potka-stat">${icon(s.icon, 22)}<div><small>${s.label}</small><b data-stat="${s.key}">–</b></div></div>`).join("")}
@@ -256,6 +259,8 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
 
   const avoidClimb = $<HTMLInputElement>("[data-avoid-climb]");
   avoidClimb.addEventListener("change", () => planner.setAvoidClimb(avoidClimb.checked));
+  const shortest = $<HTMLInputElement>("[data-shortest]");
+  shortest.addEventListener("change", () => planner.setShortest(shortest.checked));
   const file = $<HTMLInputElement>("input[type=file]");
   file.addEventListener("change", async () => {
     const f = file.files?.[0];
@@ -270,7 +275,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
   element.addEventListener("click", (e) => {
     const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
     const grade = (e.target as Element).closest<HTMLElement>("[data-sac]")?.dataset.sac;
-    if (grade && Number(grade) !== planner.plan.sac) planner.setSac(Number(grade));
+    if (grade && !planner.plan.shortest && Number(grade) !== planner.plan.sac) planner.setSac(Number(grade));
     if (act === "undo") planner.undo();
     else if (act === "redo") planner.redo();
     else if (act === "reverse") planner.reverse();
@@ -279,7 +284,8 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     else if (act === "close-import") imported.clear();
     else if (act === "to-route" && imported.track) {
       const points = simplifyTo(imported.track.coords, 20).map((c) => [c[0], c[1]] as LngLat);
-      planner.commit(planFromPoints(points, planner.plan.sac, planner.plan.avoidClimb));
+      const { sac, avoidClimb, shortest } = planner.plan;
+      planner.commit(planFromPoints(points, sac, avoidClimb, shortest));
       imported.clear();
     }
   });
@@ -288,9 +294,15 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
 
   const update = (s: RouteSummary | undefined) => {
     const plan = planner.plan;
-    for (const b of element.querySelectorAll<HTMLElement>("[data-sac]")) b.setAttribute("aria-pressed", String(Number(b.dataset.sac) === plan.sac));
-    $("[data-grade-name]").textContent = `up to ${GRADES[plan.sac - 1].name}`;
+    // Shortest ignores the limit and climbing: their controls keep their value but are disabled.
+    for (const b of element.querySelectorAll<HTMLButtonElement>("[data-sac]")) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.sac) === plan.sac));
+      b.disabled = plan.shortest;
+    }
+    $("[data-grade-name]").textContent = plan.shortest ? "any grade (shortest)" : `up to ${GRADES[plan.sac - 1].name}`;
     avoidClimb.checked = plan.avoidClimb;
+    avoidClimb.disabled = plan.shortest;
+    shortest.checked = plan.shortest;
     for (const stat of STATS) $(`[data-stat=${stat.key}]`).textContent = s?.coords.length ? stat.value(s) : "–";
     $("[data-busy]").hidden = !planner.summary()?.pending;
     $("[data-chart]").hidden = !s?.coords.some((c) => c[2] !== undefined);
