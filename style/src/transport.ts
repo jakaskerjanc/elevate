@@ -97,11 +97,25 @@ const paths: Layer[] = [
   line("cycleway", pathOnly("cycleway"), c.cycleway, 0.8, { Zmin: 13 }),
 ];
 
+// ---------------------------------------------------------------- via ferratas
+// Elevate's via_ferrata_flag, which OpenAndroMaps sets on highway=via_ferrata and on paths with a
+// via_ferrata_scale: a via ferrata itself is only a grey chain (no SAC colour); both get grey bars.
+export const viaFerrata: Expr = ["==", ["get", "via_ferrata"], true];
+const ferrataWay = pathOnly("via_ferrata");
+const ferrata: Layer[] = [
+  line("via-ferrata-chain-low", ferrataWay, c.viaFerrata, 0.6, { Zmin: 13, Zmax: 14, dash: [0, 2, 2, 11, 2, 4, 2, 2] }),
+  line("via-ferrata-chain", ferrataWay, c.viaFerrata, 0.6, { Zmin: 15, dash: [0, 2.5, 1, 12, 1, 5, 1, 2.5] }),
+  line("via-ferrata-chain-centre", ferrataWay, c.viaFerrata, 0.15, { Zmin: 15, dash: [0, 1, 4, 9, 4, 2, 4, 1] }),
+  line("via-ferrata-bars-halo", ["all", path, viaFerrata], c.white, 1.6, { Zmin: 13, dash: [0, 6, 6, 13] }),
+  line("via-ferrata-bars", ["all", path, viaFerrata], c.viaFerrataBar, 1.4, { Zmin: 13, dash: [0, 7, 4, 14] }),
+];
+
 // ---------------------------------------------------------------- cores
 const majorCore = (cls: (typeof majorClasses)[number], color: string): Layer =>
   line(`${cls}-core`, classIn(cls), color, 1.05, { Zmin: 12 });
 
 const cores: Layer[] = [
+  ...ferrata,
   // Track cores.
   line("track-core-grade1-low", ["all", track, grade("grade1")], c.white, 0.8, { Zmin: 12, Zmax: 13 }),
   line("track-core-z13", ["all", track, ["!", grade("grade1")]], c.unpaved, 0.8, { Zmin: 13, Zmax: 13 }),

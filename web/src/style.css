@@ -115,6 +115,7 @@ body,
 .potka-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--potka-line); }
 
 .potka-difficulty { display: flex; flex-direction: column; gap: 8px; }
+.potka-switches { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .potka-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .potka-field-head span { font-size: 11.5px; color: var(--potka-muted); }
 .potka-field-head small { font-size: 11.5px; color: var(--potka-text); }
@@ -150,7 +151,8 @@ body,
   background: var(--grade);
   opacity: 0.55;
 }
-.potka-seg button:hover { background: var(--potka-hover); color: var(--potka-text); }
+.potka-seg button:hover:not(:disabled) { background: var(--potka-hover); color: var(--potka-text); }
+.potka-seg button:disabled { opacity: 0.4; cursor: default; }
 .potka-seg button[aria-pressed="true"] {
   background: var(--potka-surface);
   color: var(--potka-text);
@@ -181,6 +183,7 @@ body,
 .potka-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--potka-muted); }
 .potka-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .potka-legend i { width: 14px; height: 4px; border-radius: 2px; }
+.potka-legend i.dots { background-image: radial-gradient(circle, #fff 0.9px, transparent 1.1px); background-size: 4px 4px; background-position: 0 0; }
 .potka-legend b { color: var(--potka-text); font-weight: 600; }
 
 .potka-alert {
@@ -219,6 +222,7 @@ body,
 .potka-profile .axis { fill: var(--potka-muted); }
 .potka-profile .area { fill-opacity: 0.16; }
 .potka-profile .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.potka-profile .line.dots { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0 5; }
 .potka-profile .cursor { stroke: var(--potka-text); stroke-dasharray: 3 2; }
 .potka-profile .dot { fill: #fff; stroke: var(--potka-text); stroke-width: 2; }
 .potka-profile .tip { fill: var(--potka-text); font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
@@ -327,6 +331,7 @@ body,
 .potka-switch input:checked + span { background: var(--potka-accent); }
 .potka-switch input:checked + span::after { transform: translateX(12px); }
 .potka-switch input:focus-visible + span { outline: 2px solid var(--potka-accent); outline-offset: 1px; }
+.potka-switch:has(input:disabled) { opacity: 0.45; cursor: default; }
 
 /* ---- right-click menu */
 .potka-menu {

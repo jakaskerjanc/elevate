@@ -16,7 +16,7 @@ import { cumulative, distance, type LngLat } from "./geo.ts";
 import { icon } from "./icons.ts";
 import {
   addWaypoint, clearPlan, History, insertWaypoint, legSpecs, moveWaypoint, removeWaypoint, reversePlan, setAvoidClimb, setFinish,
-  setSac, setSnap, setStart, waypointRole, type LegSpec, type Plan, type Role,
+  setSac, setShortest, setSnap, setStart, waypointRole, type LegSpec, type Plan, type Role,
 } from "./plan.ts";
 import { straightRouter, type Leg, type Router } from "./router.ts";
 import { ascentDescent, formatDistance, hikingTime, slopeDistances } from "./stats.ts";
@@ -149,6 +149,9 @@ export class Planner extends EventTarget {
   }
   setAvoidClimb(avoid: boolean): void {
     this.commit(setAvoidClimb(this.plan, avoid));
+  }
+  setShortest(shortest: boolean): void {
+    this.commit(setShortest(this.plan, shortest));
   }
   setSac(sac: number): void {
     this.commit(setSac(this.plan, sac));

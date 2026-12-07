@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addWaypoint, clearPlan, emptyPlan, History, insertWaypoint, legSpecs, moveWaypoint, planFromParams, planFromPoints,
-  planToParams, removeWaypoint, reversePlan, setAvoidClimb, setFinish, setSac, setStart, waypointRole, type Plan,
+  planToParams, removeWaypoint, reversePlan, setAvoidClimb, setFinish, setSac, setShortest, setStart, waypointRole, type Plan,
 } from "../src/route/plan.ts";
 import type { LngLat } from "../src/route/geo.ts";
 
@@ -12,7 +12,7 @@ describe("plan", () => {
   it("derives one leg per pair of waypoints", () => {
     const legs = legSpecs(build());
     expect(legs).toHaveLength(3);
-    expect(legs[0].mode).toBe("hiking-mountain");
+    expect(legs[0].mode).toBe("potka");
     expect(new Set(legs.map((l) => l.key)).size).toBe(3);
   });
 
@@ -33,7 +33,7 @@ describe("plan", () => {
 
   it("routes straight legs into waypoints with snap off", () => {
     const plan = addWaypoint(build(), [13.84, 46.34], false);
-    expect(legSpecs(plan).map((l) => l.mode)).toEqual(["hiking-mountain", "hiking-mountain", "hiking-mountain", "straight"]);
+    expect(legSpecs(plan).map((l) => l.mode)).toEqual(["potka", "potka", "potka", "straight"]);
     expect(legSpecs(setSac(plan, 5)).at(-1)!.params).toEqual({});
   });
 
@@ -72,7 +72,7 @@ describe("plan", () => {
     expect(back.avoidClimb).toBe(true);
     // Older links with a profile still open, routed the one way there is now.
     const old = planFromParams(new URLSearchParams(`${params}&p=shortest`))!;
-    expect(legSpecs(old)[0].mode).toBe("hiking-mountain");
+    expect(legSpecs(old)[0].mode).toBe("potka");
     expect(back.waypoints.map((w) => w.lngLat)).toEqual(plan.waypoints.map((w) => w.lngLat));
     expect(back.waypoints.map((w) => w.snap)).toEqual([true, true, true, true, false]);
     expect(planFromParams(new URLSearchParams("r=%%%"))).toBeUndefined();
@@ -84,10 +84,10 @@ describe("SAC limit", () => {
   it("adds the limit to routed legs, and to the leg key", () => {
     const base = build();
     const t4 = setSac(base, 4);
-    // T6 by default, sent explicitly; T3 is BRouter's own default, so nothing is sent for it.
+    // T6 by default, which is also the potka profile's own default, so nothing is sent for it.
     expect(base.sac).toBe(6);
-    expect(legSpecs(base)[0].params).toEqual({ SAC_scale_limit: 6 });
-    expect(legSpecs(setSac(base, 3))[0].params).toEqual({});
+    expect(legSpecs(base)[0].params).toEqual({});
+    expect(legSpecs(setSac(base, 3))[0].params).toEqual({ SAC_scale_limit: 3 });
     expect(planToParams(base).d).toBeUndefined();
     expect(legSpecs(t4)[0].params).toEqual({ SAC_scale_limit: 4 });
     expect(legSpecs(t4)[0].key).not.toBe(legSpecs(base)[0].key);
@@ -101,6 +101,17 @@ describe("SAC limit", () => {
     const flat = setAvoidClimb(setSac(base, 4), true);
     expect(legSpecs(flat)[0].params).toEqual({ SAC_scale_limit: 4, consider_elevation: 1 });
     expect(legSpecs(flat)[0].key).not.toBe(legSpecs(setSac(base, 4))[0].key);
+  });
+
+  it("routes by distance alone when shortest, ignoring the limit and climbing, which it keeps", () => {
+    const base = setAvoidClimb(setSac(build(), 4), true);
+    const short = setShortest(base, true);
+    expect(legSpecs(short)[0].params).toEqual({ shortest_way: 1 });
+    expect(legSpecs(short)[0].key).not.toBe(legSpecs(base)[0].key);
+    expect(legSpecs(setShortest(short, false))[0]).toEqual(legSpecs(base)[0]);
+    const back = planFromParams(new URLSearchParams(planToParams(short)))!;
+    expect(back).toMatchObject({ shortest: true, sac: 4, avoidClimb: true });
+    expect(planToParams(base).l).toBeUndefined();
   });
 });
 
@@ -121,7 +132,7 @@ describe("start, finish, straight", () => {
     expect(setFinish(one, [13.9, 46.4]).waypoints.map((w) => w.lngLat)).toEqual([[13.8, 46.3], [13.9, 46.4]]);
     expect(setStart(emptyPlan(), [13.7, 46.2]).waypoints).toHaveLength(1);
     const straight = setSnap(plan, plan.waypoints[2].id, false);
-    expect(legSpecs(straight).map((l) => l.mode)).toEqual(["hiking-mountain", "straight", "hiking-mountain"]);
+    expect(legSpecs(straight).map((l) => l.mode)).toEqual(["potka", "straight", "potka"]);
   });
 });
 

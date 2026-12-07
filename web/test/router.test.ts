@@ -22,6 +22,48 @@ describe("router", () => {
     expect(leg.coords).toHaveLength(2);
   });
 
+  it("uploads a bundled profile once and routes with the id BRouter gives it", async () => {
+    const seen: string[] = [];
+    const bodies: unknown[] = [];
+    let n = 0;
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      seen.push(url);
+      if (url.endsWith("/profile")) {
+        bodies.push(init?.body);
+        return new Response(JSON.stringify({ profileid: `custom_${++n}` }));
+      }
+      return new Response(JSON.stringify(geojson));
+    }) as unknown as typeof fetch;
+    const router = brouterRouter("https://example.test/brouter", fetchFn, { potka: "---context:global" });
+    await Promise.all([router([14, 46], [14, 46.01], { profile: "potka" }), router([14, 46], [14, 46.02], { profile: "potka" })]);
+    await router([14, 46], [14, 46.03], { profile: "potka" });
+    expect(seen.filter((u) => u.endsWith("/profile"))).toEqual(["https://example.test/brouter/profile"]);
+    expect(bodies).toEqual(["---context:global"]);
+    expect(seen.filter((u) => !u.endsWith("/profile")).every((u) => u.includes("&profile=custom_1&"))).toBe(true);
+  });
+
+  it("uploads the profile again when BRouter has dropped it", async () => {
+    const seen: string[] = [];
+    let n = 0;
+    const fetchFn = (async (url: string) => {
+      seen.push(url);
+      if (url.endsWith("/profile")) return new Response(JSON.stringify({ profileid: `custom_${++n}` }));
+      // An unknown profile id: HTTP 500 with an empty body.
+      return url.includes("profile=custom_1&") ? new Response("", { status: 500 }) : new Response(JSON.stringify(geojson));
+    }) as unknown as typeof fetch;
+    const leg = await brouterRouter("x", fetchFn, { potka: "p" })([14, 46], [14, 46.01], { profile: "potka" });
+    expect(leg.routed).toBe(true);
+    expect(seen.filter((u) => u.endsWith("/profile"))).toHaveLength(2);
+  });
+
+  it("reports a profile BRouter rejects", async () => {
+    const fetchFn = (async (url: string) =>
+      url.endsWith("/profile") ? new Response(JSON.stringify({ profileid: "custom_1", error: "syntax error at line 3" })) : new Response(JSON.stringify(geojson))) as unknown as typeof fetch;
+    const leg = await withFallback(brouterRouter("x", fetchFn, { potka: "p" }))([14, 46], [14, 46.01], { profile: "potka" });
+    expect(leg.routed).toBe(false);
+    expect(leg.error).toMatch(/profile.*syntax error at line 3/);
+  });
+
   it("falls back to a straight line with the error", async () => {
     const r = withFallback(brouterRouter("x", fakeFetch(500, "target island detected")));
     const leg = await r([14, 46], [14, 46.01], { profile: "hiking-mountain" });

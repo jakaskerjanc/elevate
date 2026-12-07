@@ -58,8 +58,17 @@ Each result shows its kind, elevation and nearest town.
 - Ctrl+Z and Ctrl+Shift+Z undo and redo.
 - The side panel shows distance, walking time (DIN 33466), ascent and descent, and an
   elevation profile coloured by trail grade and way type. Elevations come from `dem.pmtiles`.
-- Routing uses BRouter's `hiking-mountain` profile with two options: the hardest allowed
-  trail grade (T1–T6) and "reduce climbing".
+- Routing uses potka's own BRouter profile, `web/src/route/potka.brf`, with three options: the
+  hardest allowed trail grade (T1–T6), "reduce climbing", and "shortest" (the profile's
+  `shortest_way`: distance alone, any grade; the other two are disabled while it is on). The app
+  uploads the profile to BRouter once per visit (`POST /brouter/profile`) and routes with the id
+  it gets back, uploading again if the server has dropped it. The profile is BRouter's `hiking-mountain` with three changes:
+  - each grade above T1 costs 30 % more per metre (`SAC_K2` 0.3; the original 0.6 makes a T6 metre
+    cost 10× a T1 metre and sends routes on long detours even with T6 allowed);
+  - via ferratas are graded like paths, so the grade limit applies to them (the original gives
+    every via ferrata a flat cost and ignores the limit); one without `sac_scale` counts as T5,
+    also for the limit;
+  - every grade is allowed unless the request sets a lower limit.
 - GPX export and import. An imported track can be turned into a route.
 - The route is saved in the URL hash and in localStorage. `?brouter=<url>` points at a
   BRouter server on localhost.

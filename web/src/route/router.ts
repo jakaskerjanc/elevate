@@ -37,15 +37,42 @@ export const straightRouter: Router = async (from, to) => ({
   routed: false,
 });
 
-export function brouterRouter(base = BROUTER_URL, fetchFn: typeof fetch = (...a) => fetch(...a)): Router {
+/**
+ * `profiles` maps a profile name to the text of a BRouter profile that ships with the app. Such a
+ * profile is uploaded (POST <base>/profile) on first use, and legs are routed with the id BRouter
+ * gives it. BRouter answers an id it no longer has with HTTP 500 and no text; the profile is then
+ * uploaded again, once.
+ */
+export function brouterRouter(
+  base = BROUTER_URL,
+  fetchFn: typeof fetch = (...a) => fetch(...a),
+  profiles: Record<string, string> = {},
+): Router {
+  const ids = new Map<string, Promise<string>>();
+  const profileId = (name: string, fresh = false): Promise<string> => {
+    if (!(name in profiles)) return Promise.resolve(name);
+    let id = ids.get(name);
+    if (!id || fresh) {
+      id = uploadProfile(base, profiles[name], fetchFn);
+      ids.set(name, id);
+      // A failed upload is tried again on the next leg.
+      id.catch(() => ids.get(name) === id && ids.delete(name));
+    }
+    return id;
+  };
+
   return async (from, to, { profile, params, signal }) => {
     const vars = Object.entries(params ?? {}).map(([k, v]) => `&profile:${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
-    const url =
-      `${base}?lonlats=${from[0].toFixed(6)},${from[1].toFixed(6)}|${to[0].toFixed(6)},${to[1].toFixed(6)}` +
-      `&profile=${encodeURIComponent(profile)}&alternativeidx=0&format=geojson${vars.join("")}`;
-    const timeout = AbortSignal.timeout(TIMEOUT_MS);
-    const res = await fetchFn(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-    const text = await res.text();
+    const request = async (id: string) => {
+      const url =
+        `${base}?lonlats=${from[0].toFixed(6)},${from[1].toFixed(6)}|${to[0].toFixed(6)},${to[1].toFixed(6)}` +
+        `&profile=${encodeURIComponent(id)}&alternativeidx=0&format=geojson${vars.join("")}`;
+      const timeout = AbortSignal.timeout(TIMEOUT_MS);
+      const res = await fetchFn(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+      return { res, text: await res.text() };
+    };
+    let { res, text } = await request(await profileId(profile));
+    if (res.status === 500 && !text.trim() && profile in profiles) ({ res, text } = await request(await profileId(profile, true)));
     if (!res.ok) throw new Error(`BRouter ${res.status}: ${text.trim().slice(0, 200) || res.statusText}`);
     let json: { features?: { geometry?: { coordinates?: number[][] }; properties?: Record<string, unknown> }[] };
     try {
@@ -60,6 +87,27 @@ export function brouterRouter(base = BROUTER_URL, fetchFn: typeof fetch = (...a)
     const tags = tagsPerCoordinate(coords, feature?.properties?.messages);
     return { coords, distance_m: Number.isFinite(length) ? length : 0, engine: "brouter", routed: true, tags };
   };
+}
+
+/** Uploads a profile's text to BRouter; resolves to the id to route with ("custom_..."). */
+async function uploadProfile(base: string, text: string, fetchFn: typeof fetch): Promise<string> {
+  const res = await fetchFn(`${base}/profile`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: text,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const answer = await res.text();
+  let json: { profileid?: string; error?: string } = {};
+  try {
+    json = JSON.parse(answer);
+  } catch {
+    // reported below
+  }
+  if (!res.ok || json.error || !json.profileid) {
+    throw new Error(`BRouter did not accept the routing profile: ${(json.error ?? answer).trim().slice(0, 200) || res.status}`);
+  }
+  return json.profileid;
 }
 
 /**
