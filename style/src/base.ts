@@ -39,7 +39,7 @@ function patternChoices(h: number): unknown[] {
   ];
 }
 
-const fill = (id: string, src: typeof LANDCOVER | typeof LANDUSE, filter: Expr, color: string, z: ReturnType<typeof zooms> = {}): Layer => ({
+const fill = (id: string, src: typeof LANDCOVER | typeof LANDUSE | typeof PISTE, filter: Expr, color: string, z: ReturnType<typeof zooms> = {}): Layer => ({
   id,
   type: "fill",
   ...src,
@@ -65,6 +65,18 @@ const outline = (id: string, src: typeof LANDCOVER | typeof LANDUSE, filter: Exp
   filter,
   layout: { "line-join": "round" },
   paint: mfLine(stroke, width),
+});
+
+const PISTE = { source: SOURCE, "source-layer": "piste" } as const;
+const polygon: Expr = ["==", ["geometry-type"], "Polygon"];
+const line = (id: string, src: typeof PISTE, filter: Expr, paint: ReturnType<typeof mfLine>, z: ReturnType<typeof zooms>, cap: "butt" | "round" = "round"): Layer => ({
+  id,
+  type: "line",
+  ...src,
+  ...z,
+  filter,
+  layout: { "line-join": "round", "line-cap": cap },
+  paint,
 });
 
 const settlement = classIn("residential", "suburb", "quarter", "neighbourhood");
@@ -140,6 +152,15 @@ export const base: Layer[] = [
   outline("landuse-cemetery-outline", LANDUSE, classIn("cemetery", "grave_yard"), "#E4E4E4", 0.15, zooms(14)),
   fill("landuse-pitch", LANDUSE, classIn("pitch", "playground", "stadium", "track"), c.pitch, zooms(14)),
   outline("landuse-pitch-outline", LANDUSE, classIn("pitch", "playground", "stadium", "track"), c.pitchLine, 0.2, zooms(14)),
+
+  // Ski pistes (Elevate "pistes"): downhill pistes are wide translucent bands, or areas when
+  // mapped as closed ways; nordic and sled pistes are thin dashed lines.
+  fill("piste-downhill-area", PISTE, ["all", classIn("downhill"), polygon], "#5598F5FF", zooms(14)),
+  line("piste-downhill", PISTE, ["all", classIn("downhill"), ["!", polygon]], mfLine("#5598F5FF", 4), zooms(14)),
+  line("piste-downhill-outline", PISTE, ["all", classIn("downhill"), polygon], mfLine("#5598F5FF", 1.2), zooms(14)),
+  line("piste-nordic", PISTE, classIn("nordic"), mfLine("#5598F5FF", 0.6, { dash: [20, 15] }), zooms(14), "butt"),
+  fill("piste-sled-area", PISTE, ["all", classIn("sled"), polygon], "#1598F5FF", zooms(14)),
+  line("piste-sled", PISTE, classIn("sled"), mfLine("#8098F5FF", 1.2, { dash: [0, 1, 5, 7] }), zooms(14), "butt"),
 ];
 
 // Drawn above water and waterways, below buildings and roads.

@@ -792,6 +792,14 @@ function way_function()
 		MinZoom(13)
 	end
 
+	-- potka: ski pistes (Elevate "pistes"): downhill pistes as wide bands or areas, nordic and sled lines
+	local piste = Find("piste:type")
+	if piste=="downhill" or piste=="nordic" or piste=="sled" then
+		Layer("piste", is_closed)
+		Attribute("class", piste)
+		MinZoom(13)
+	end
+
 	-- Set 'waterway' and associated
 	if waterwayClasses[waterway] and not is_closed then
 		if waterway == "river" and Holds("name") then
