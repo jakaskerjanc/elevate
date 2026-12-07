@@ -1,5 +1,6 @@
 // Elevation profile: an SVG area chart of elevation over distance, each section coloured like
-// the map draws its way (T1 orange, T2 blue, T3 red, T4+ black, tracks brown, ...). Hovering the
+// the map draws its way (T1 orange, T2 blue, T3 red, T4-T6 black with white dots on T5 and T6,
+// via ferratas grey, tracks brown, ...). Hovering the
 // chart reports a distance (the planner shows that point on the map); highlight() marks a
 // distance from outside.
 import { formatDistance } from "./stats.ts";
@@ -146,10 +147,8 @@ export class ProfileChart extends EventTarget {
     }
 
     // One area and line per run of the same kind of way; gaps where elevation is unknown.
-    const color = (i: number) => {
-      const k = data.kinds?.[i];
-      return k ? WAY_KINDS[k].color : DEFAULT_COLOR;
-    };
+    const kind = (i: number) => data.kinds?.[i];
+    const color = (k: WayKind | undefined) => (k ? WAY_KINDS[k].color : DEFAULT_COLOR);
     const base = y(lo);
     let i = 1;
     while (i < data.ele.length) {
@@ -157,9 +156,10 @@ export class ProfileChart extends EventTarget {
         i++;
         continue;
       }
-      const c = color(i);
+      const k = kind(i);
+      const c = color(k);
       const pts: string[] = [`${x(data.dist[i - 1])},${y(data.ele[i - 1]!)}`];
-      while (i < data.ele.length && data.ele[i] !== undefined && color(i) === c) {
+      while (i < data.ele.length && data.ele[i] !== undefined && kind(i) === k) {
         pts.push(`${x(data.dist[i])},${y(data.ele[i]!)}`);
         i++;
       }
@@ -169,6 +169,7 @@ export class ProfileChart extends EventTarget {
         el("path", { d: `M${first},${base}L${pts.join("L")}L${last},${base}Z`, class: "area", fill: c }),
         el("path", { d: `M${pts.join("L")}`, class: "line", stroke: c }),
       );
+      if (k && WAY_KINDS[k].dots) this.svg.append(el("path", { d: `M${pts.join("L")}`, class: "line dots" }));
     }
     this.svg.append(this.cursor);
   }

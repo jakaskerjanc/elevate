@@ -300,9 +300,9 @@ z12MinorRoadValues = Set { "unclassified", "residential", "road", "living_street
 z12OtherRoadValues = Set { "raceway" }
 z13RoadValues     = Set { "service" }
 -- potka: tracks and trails from z12, so a hiking map shows them two zooms earlier than stock OMT
-potkaZ12PathValues = Set { "track", "path", "bridleway", "footway", "steps" }
+potkaZ12PathValues = Set { "track", "path", "bridleway", "footway", "steps", "via_ferrata" }
 manMadeRoadValues = Set { "pier", "bridge" }
-pathValues      = Set { "footway", "cycleway", "bridleway", "path", "steps", "pedestrian", "platform" }
+pathValues      = Set { "footway", "cycleway", "bridleway", "path", "steps", "pedestrian", "platform", "via_ferrata" }
 linkValues      = Set { "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" }
 railwayClasses  = { rail="rail", narrow_gauge="rail", preserved="rail", funicular="rail", subway="transit", light_rail="transit", monorail="transit", tram="transit" }
 
@@ -453,6 +453,14 @@ function write_to_transportation_layer(minzoom, highway_class, subclass, ramp, s
 			if sac then AttributeInteger("sac_scale", sac) end
 			local vis = Find("trail_visibility")
 			if vis ~= "" then Attribute("trail_visibility", vis) end
+			-- potka: via ferratas, also paths that carry a via ferrata grade (as OpenAndroMaps flags them)
+			local vfs = Find("via_ferrata_scale")
+			if subclass == "via_ferrata" or (vfs ~= "" and vfs ~= "no") then
+				AttributeBoolean("via_ferrata", true)
+				-- the name for the style's green caption by the via ferrata icon
+				local name = Find("name")
+				if name ~= "" then Attribute("name", name) end
+			end
 		elseif highway_class == "track" then
 			local grade = Find("tracktype")
 			if grade ~= "" then Attribute("tracktype", grade) end

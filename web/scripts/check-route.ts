@@ -8,7 +8,7 @@
 //     middle of the map right of the panel), marks it and opens its popup; Escape closes it.
 //     Ctrl+K, then "vrsic" lists the Vršič pass (Prelaz Vršič) first.
 // 1. Sets the trail limit to T4 (Triglav's summit ridge), clicks 6 waypoints of a Triglav loop;
-//    all legs must be routed within 3 s.
+//    all legs must be routed within 3 s, after one upload of potka's BRouter profile.
 // 2. Drags the middle waypoint: exactly 2 requests.
 // 3. Undo/redo (Ctrl+Z, Ctrl+Shift+Z) back to the start and forward again: 0 requests.
 // 3b. Click on the route inserts a waypoint (2 requests); clicking that waypoint opens a popup
@@ -81,9 +81,13 @@ try {
   const page = await context.newPage();
   const errors: string[] = [];
   const brouter: string[] = [];
+  const uploads: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !m.text().includes("Failed to fetch") && errors.push(m.text()));
-  page.on("request", (r) => r.url().includes("brouter") && brouter.push(r.url()));
+  page.on("request", (r) => {
+    if (!r.url().includes("brouter")) return;
+    (r.url().endsWith("/brouter/profile") ? uploads : brouter).push(r.url());
+  });
 
   await page.goto(`${origin}/#map=12.2/46.365/13.875`);
   await page.waitForFunction(() => window.potkaRoute && window.potkaMap?.loaded(), null, { timeout: 30_000 });
@@ -147,6 +151,7 @@ try {
   check(s.pending === 0 && s.failed.length === 0, `6 waypoints → 5 routed legs (${fmt(s)})`);
   check(elapsed < 3, `routed in ${elapsed.toFixed(1)} s (< 3 s)`);
   check(brouter.length === 5, `5 BRouter requests (${brouter.length})`);
+  check(uploads.length === 1 && brouter.every((u) => /[?&]profile=custom_\d+&/.test(u)), `profile uploaded once, every leg routed with it (${uploads.length} uploads)`);
   const original = s;
 
   // 2. Drag the middle waypoint (index 3).
@@ -261,7 +266,7 @@ try {
   await page.click(".potka-difficulty .potka-switch");
   await settled(page);
   const climbReqs = brouter.slice(r3);
-  check(climbReqs.length === 5 && climbReqs.every((u) => u.includes("profile:consider_elevation=1") && u.includes("profile=hiking-mountain")), `"Reduce climbing" → 5 requests with consider_elevation (${climbReqs.length})`);
+  check(climbReqs.length === 5 && climbReqs.every((u) => u.includes("profile:consider_elevation=1") && /[?&]profile=custom_\d+&/.test(u)), `"Reduce climbing" → 5 requests with consider_elevation (${climbReqs.length})`);
   const r4 = brouter.length;
   await page.keyboard.press("Control+z");
   s = await settled(page);

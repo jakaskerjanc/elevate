@@ -6,8 +6,11 @@ describe("waytype", () => {
     expect(wayKind("highway=path sac_scale=hiking")).toBe("t1");
     expect(wayKind("reversedirection=yes highway=path surface=ground sac_scale=mountain_hiking")).toBe("t2");
     expect(wayKind("highway=path sac_scale=demanding_mountain_hiking")).toBe("t3");
-    expect(wayKind("highway=path sac_scale=difficult_alpine_hiking")).toBe("t4");
-    expect(wayKind("highway=via_ferrata")).toBe("t4");
+    expect(wayKind("highway=path sac_scale=alpine_hiking")).toBe("t4");
+    expect(wayKind("highway=path sac_scale=demanding_alpine_hiking")).toBe("t5");
+    expect(wayKind("highway=path sac_scale=difficult_alpine_hiking")).toBe("t6");
+    expect(wayKind("highway=via_ferrata sac_scale=alpine_hiking")).toBe("ferrata");
+    expect(wayKind("highway=via_ferrata")).toBe("ferrata");
     expect(wayKind("highway=path surface=unpaved")).toBe("path");
     expect(wayKind("highway=track surface=dirt tracktype=grade4")).toBe("track");
     expect(wayKind("highway=tertiary surface=asphalt")).toBe("major");

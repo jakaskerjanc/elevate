@@ -5,6 +5,7 @@
 import { zooms } from "./base.ts";
 import { fonts, palette as c } from "./palette.ts";
 import { img } from "./sprites.ts";
+import { viaFerrata } from "./transport.ts";
 import { SOURCE, argb, classIn, localName, mfHalo, mfWidth, mz, subclassIn, type Expr, type Layer } from "./util.ts";
 
 const halo = (w = 2) => mfHalo(c.halo, w);
@@ -288,6 +289,36 @@ const pois: Layer[] = [
   ...Object.entries(poiKinds)
     .reverse()
     .flatMap(([name, k]) => poiLayers(name, k)),
+  // Green carabiner once along each via ferrata (Elevate's s_via_ferrata, priority above POIs),
+  // upright whatever the line's direction; from Z17 with the way's name above it in green.
+  ...([[14, 16, false], [17, undefined, true]] as const).map(([zmin, zmax, caption]): Layer => ({
+    id: caption ? "via-ferrata" : "via-ferrata-icon",
+    type: "symbol",
+    source: SOURCE,
+    "source-layer": "transportation",
+    ...zooms(zmin, zmax),
+    filter: ["all", classIn("path"), viaFerrata],
+    layout: {
+      "icon-image": img("s_via_ferrata", 16),
+      "symbol-placement": "line-center",
+      "icon-rotation-alignment": "viewport",
+      ...(caption
+        ? {
+            // A line-placed label takes no line breaks, so the name sits above by its anchor.
+            "text-field": localName,
+            "text-font": fonts.bold,
+            "text-size": 10,
+            "text-anchor": "bottom",
+            "text-offset": [0, -0.9],
+            "text-rotation-alignment": "viewport",
+            // Upright text needs no straight stretch of line: place it on zigzag trails too.
+            "text-max-angle": 180,
+            "text-optional": true,
+          }
+        : {}),
+    },
+    paint: caption ? { "text-color": argb("#39AC39"), ...halo(2) } : {},
+  })),
 ];
 
 // ---------------------------------------------------------------- water, roads, areas

@@ -4,19 +4,19 @@
 import { decodePolyline, encodePolyline, type LngLat } from "./geo.ts";
 
 /**
- * Every routed leg uses BRouter's hiking-mountain profile. Its two settings are the user's
- * choices: the hardest trail grade (SAC_scale_limit) and whether to reduce climbing
- * (consider_elevation, which makes it route like BRouter's plain hiking profile).
- * Off-trail legs are straight lines, chosen per waypoint.
+ * Every routed leg uses potka's own BRouter profile (potka.brf, uploaded by the router): BRouter's
+ * hiking-mountain with via ferratas graded like paths and a milder penalty for harder grades. Its
+ * two settings are the user's choices: the hardest trail grade (SAC_scale_limit) and whether to
+ * reduce climbing (consider_elevation). Off-trail legs are straight lines, chosen per waypoint.
  */
-export const BROUTER_PROFILE = "hiking-mountain";
+export const BROUTER_PROFILE = "potka";
 /**
  * Hardest SAC grade a route may use. T6 by default: no grade is ruled out, and the profile
  * still prefers easier trails when there is a choice. The user lowers it to stay off hard trails.
  */
 export const DEFAULT_SAC = 6;
-/** BRouter's own SAC_scale_limit when none is sent. */
-const BROUTER_SAC = 3;
+/** The profile's own SAC_scale_limit, so it need not be sent. */
+const PROFILE_SAC = 6;
 
 export interface Waypoint {
   id: string;
@@ -76,8 +76,10 @@ export function legSpecs(plan: Plan): LegSpec[] {
     const to = plan.waypoints[i].lngLat;
     const mode = plan.waypoints[i].snap ? BROUTER_PROFILE : "straight";
     const params: Record<string, number> = {};
-    if (mode !== "straight" && plan.sac !== BROUTER_SAC) params.SAC_scale_limit = plan.sac;
-    if (mode !== "straight" && plan.avoidClimb) params.consider_elevation = 1;
+    if (mode !== "straight") {
+      if (plan.sac !== PROFILE_SAC) params.SAC_scale_limit = plan.sac;
+      if (plan.avoidClimb) params.consider_elevation = 1;
+    }
     const extra = Object.entries(params).map(([k, v]) => `;${k}=${v}`).join("");
     legs.push({ key: `${from.join(",")}|${to.join(",")}|${mode}${extra}`, from, to, mode, params });
   }

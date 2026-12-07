@@ -21,6 +21,7 @@ const grade = (color: string, level: number) =>
       (level >= 5 ? line("#FFFFFF", 1.6, 'stroke-dasharray="0.1 5" stroke-linecap="round"') : "") +
       (level === 6 ? line("#FFFFFF", 0.5) : ""),
   );
+const ferrata = svg(line("#FFFFFF", 6, 'stroke-dasharray="5 7" stroke-dashoffset="-2"') + line("#888888", 5, 'stroke-dasharray="4 8" stroke-dashoffset="-2.5"') + line("#666666", 1.5, 'stroke-dasharray="2 2"'));
 const visibility = (dash: string) => svg(line("#3a4048", 2.5, `stroke-dasharray="${dash}"`));
 const network = (color: string) =>
   svg(`<line x1="2" y1="${H / 2 - 2}" x2="${W - 2}" y2="${H / 2 - 2}" stroke="${color}" stroke-opacity=".85" stroke-width="5"/>` + line("#9C6800", 2, 'transform="translate(0 2)"'));
@@ -54,6 +55,7 @@ const CONTENT = `
       ${row(grade(T.t4, 4), "T4 alpine hiking", "Hands needed (climbing grade I); exposed.")}
       ${row(grade(T.t4, 5), "T5 demanding alpine hiking", "Easy climbing (I–II); snow, glaciers.")}
       ${row(grade(T.t4, 6), "T6 difficult alpine hiking", "Climbing (II); severe exposure.")}
+      ${row(ferrata, "Via ferrata", "Grey bars, and a green carabiner, on a via ferrata or a path with a via ferrata grade.")}
     </ul>
   </section>
 
@@ -93,8 +95,10 @@ const CONTENT = `
   <section class="potka-info-text">
     <h2>How routing works</h2>
     <p><b>Difficulty limit</b> is the hardest grade the route may use; harder trails are avoided unless there
-    is no other way. The default, T6, rules nothing out, but easier trails are still preferred; pick a
-    lower grade to keep the route off harder ones.</p>
+    is no other way. The default, T6, rules nothing out, but easier trails are still preferred: each grade
+    up counts as about 30 % more distance, so a T6 trail is taken when the way around on T2 trails is about
+    three times as long. Pick a lower grade to keep the route off harder ones. Via ferratas count by their
+    grade too; one without a grade counts as T5.</p>
     <p><b>Reduce climbing</b> makes every metre up or down cost about as much as 7 m of walking, so the
     route takes a longer way when it saves enough height. It cannot lower the climb to a point you chose.</p>
     <p><b>Off-trail:</b> Shift+click adds a point reached in a straight line; the switch in a point's

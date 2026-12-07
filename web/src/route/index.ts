@@ -8,9 +8,10 @@ import { DemSampler, demTileSource } from "./elevation.ts";
 import { cumulative, simplifyTo, type LngLat } from "./geo.ts";
 import { parseGpx, toGpx, type GpxTrack } from "./gpx.ts";
 import { icon, type IconName } from "./icons.ts";
-import { emptyPlan, planFromParams, planFromPoints, planToParams, type Plan } from "./plan.ts";
+import { BROUTER_PROFILE, emptyPlan, planFromParams, planFromPoints, planToParams, type Plan } from "./plan.ts";
 import { Planner, type RouteSummary } from "./planner.ts";
 import { ProfileChart } from "./profile.ts";
+import potkaProfile from "./potka.brf?raw";
 import { brouterRouter, BROUTER_URL, limitConcurrency, routingWarning, withFallback } from "./router.ts";
 import { ascentDescent, formatDistance, formatDuration, hikingTime, slopeDistances } from "./stats.ts";
 import { WAY_KINDS, type WayKind } from "./waytype.ts";
@@ -25,7 +26,7 @@ const ROUTE_PARAMS = ["r", "p", "d", "c", "s"];
 export function setupRoutePlanner(map: maplibregl.Map, demArchive: Dem, hadView = false): Planner {
   const base = routerBase(new URLSearchParams(location.search).get("brouter"));
   // BRouter is a volunteer server: at most 2 requests at a time.
-  const router = limitConcurrency(withFallback(brouterRouter(base)), 2);
+  const router = limitConcurrency(withFallback(brouterRouter(base, undefined, { [BROUTER_PROFILE]: potkaProfile })), 2);
   const dem = new DemSampler(demTileSource(demArchive));
   const planner = new Planner(map, router, dem, loadPlan());
   const chart = new ProfileChart();
@@ -198,8 +199,8 @@ const GRADES = [
   { name: "mountain hiking", color: WAY_KINDS.t2.color },
   { name: "demanding mountain hiking", color: WAY_KINDS.t3.color },
   { name: "alpine hiking", color: WAY_KINDS.t4.color },
-  { name: "demanding alpine hiking", color: WAY_KINDS.t4.color },
-  { name: "difficult alpine hiking", color: WAY_KINDS.t4.color },
+  { name: "demanding alpine hiking", color: WAY_KINDS.t5.color },
+  { name: "difficult alpine hiking", color: WAY_KINDS.t6.color },
 ];
 
 const STATS: { key: string; label: string; icon: IconName; value: (s: RouteSummary) => string }[] = [
@@ -299,7 +300,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     const kinds = (Object.keys(WAY_KINDS) as WayKind[]).filter((k) => (s?.byKind[k] ?? 0) > 0);
     legend.hidden = !kinds.length;
     legend.innerHTML = kinds
-      .map((k) => `<span><i style="background:${WAY_KINDS[k].color}"></i>${WAY_KINDS[k].label} <b>${formatDistance(s!.byKind[k]!)}</b></span>`)
+      .map((k) => `<span><i class="${WAY_KINDS[k].dots ? "dots" : ""}" style="background-color:${WAY_KINDS[k].color}"></i>${WAY_KINDS[k].label} <b>${formatDistance(s!.byKind[k]!)}</b></span>`)
       .join("");
 
     const failed = planner.summary()?.failed ?? [];

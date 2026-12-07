@@ -62,6 +62,9 @@ export const palette = {
   pathT5Dots: "#C0FFFFFF",
   path: "#9C6800",
   footway: "#888888",
+  // via ferratas: grey chain on highway=via_ferrata, grey bars on anything with a via ferrata grade
+  viaFerrata: "#666666",
+  viaFerrataBar: "#888888",
 
   // hiking routes (local, regional, national, international)
   routeLwn: "#F0FF00",

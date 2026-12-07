@@ -1,13 +1,19 @@
 // What kind of way each part of a route follows, from BRouter's per-section OSM tags, with the
 // map's colours (style/src/palette.ts), so the elevation chart reads like the map.
 
-export type WayKind = "t1" | "t2" | "t3" | "t4" | "path" | "track" | "road" | "major" | "straight" | "failed";
+export type WayKind =
+  | "t1" | "t2" | "t3" | "t4" | "t5" | "t6" | "ferrata" | "path" | "track" | "road" | "major" | "straight" | "failed";
 
-export const WAY_KINDS: Record<WayKind, { label: string; color: string }> = {
+/** `dots`: white dots over the colour, as the map marks T5 and T6. */
+export const WAY_KINDS: Record<WayKind, { label: string; color: string; dots?: boolean }> = {
   t1: { label: "T1 hiking", color: "#FFAA00" },
   t2: { label: "T2 mountain", color: "#3052FF" },
   t3: { label: "T3 demanding", color: "#FF0000" },
-  t4: { label: "T4+ alpine", color: "#000000" },
+  t4: { label: "T4 alpine", color: "#000000" },
+  t5: { label: "T5 demanding alpine", color: "#000000", dots: true },
+  t6: { label: "T6 difficult alpine", color: "#000000", dots: true },
+  // highway=via_ferrata, grey as the map draws it whatever its SAC grade.
+  ferrata: { label: "Via ferrata", color: "#666666" },
   path: { label: "Path", color: "#9C6800" },
   track: { label: "Track", color: "#925D3A" },
   road: { label: "Minor road", color: "#A0A4AA" },
@@ -22,18 +28,18 @@ const SAC: Record<string, WayKind> = {
   mountain_hiking: "t2",
   demanding_mountain_hiking: "t3",
   alpine_hiking: "t4",
-  demanding_alpine_hiking: "t4",
-  difficult_alpine_hiking: "t4",
+  demanding_alpine_hiking: "t5",
+  difficult_alpine_hiking: "t6",
 };
 const MAJOR = new Set(["motorway", "trunk", "primary", "secondary", "tertiary"]);
-const PATHS = new Set(["path", "footway", "bridleway", "steps", "via_ferrata", "cycleway", "pedestrian"]);
+const PATHS = new Set(["path", "footway", "bridleway", "steps", "cycleway", "pedestrian"]);
 
 /** Kind of way from BRouter's WayTags ("highway=path sac_scale=mountain_hiking ..."). */
 export function wayKind(wayTags: string): WayKind {
   const tags = new Map(wayTags.split(" ").map((t) => t.split("=") as [string, string]));
   const highway = (tags.get("highway") ?? "").replace(/_link$/, "");
   const sac = SAC[tags.get("sac_scale") ?? ""];
-  if (highway === "via_ferrata") return "t4";
+  if (highway === "via_ferrata") return "ferrata";
   if (PATHS.has(highway)) return sac ?? "path";
   if (highway === "track") return sac ?? "track";
   if (MAJOR.has(highway)) return "major";
