@@ -306,7 +306,7 @@ export class Planner extends EventTarget {
       });
       const leg = state.leg;
       const legKinds = leg.coords.map((_, i): WayKind | undefined =>
-        !leg.routed ? "straight" : leg.tags?.[i] !== undefined ? wayKind(leg.tags[i]!) : undefined,
+        !leg.routed ? (leg.error ? "failed" : "straight") :leg.tags?.[i] !== undefined ? wayKind(leg.tags[i]!) : undefined,
       );
       if (coords.length) {
         coords.push(...legCoords.slice(1));

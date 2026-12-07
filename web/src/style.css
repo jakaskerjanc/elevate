@@ -199,10 +199,12 @@ body,
   align-items: center;
   gap: 8px;
   padding: 8px 6px 8px 10px;
+  border: 1px solid #d6e0fb;
   border-radius: var(--potka-radius-sm);
   background: #eef3ff;
-  border-left: 3px solid #1e4fd8;
 }
+/* A short line in the colour the imported track has on the map. */
+.potka-import-swatch { flex: none; width: 14px; height: 4px; border-radius: 2px; background: #1e4fd8; opacity: 0.75; }
 .potka-import > div { flex: 1; min-width: 0; }
 .potka-import small { display: block; font-size: 11px; color: var(--potka-muted); }
 .potka-import b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -538,6 +540,8 @@ body,
   .potka-search-list li { padding: 9px 8px; }
   .potka-info {
     top: 60px;
-    max-height: calc(60% - 50px);
+    max-height: calc(100% - 70px);
   }
+  /* No room for both: the open legend takes the screen, the route panel comes back on close. */
+  body:has(.potka-info:not([hidden])) .potka-panel:not(.potka-info) { display: none; }
 }

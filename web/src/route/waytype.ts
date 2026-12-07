@@ -1,7 +1,7 @@
 // What kind of way each part of a route follows, from BRouter's per-section OSM tags, with the
 // map's colours (style/src/palette.ts), so the elevation chart reads like the map.
 
-export type WayKind = "t1" | "t2" | "t3" | "t4" | "path" | "track" | "road" | "major" | "straight";
+export type WayKind = "t1" | "t2" | "t3" | "t4" | "path" | "track" | "road" | "major" | "straight" | "failed";
 
 export const WAY_KINDS: Record<WayKind, { label: string; color: string }> = {
   t1: { label: "T1 hiking", color: "#FFAA00" },
@@ -13,6 +13,8 @@ export const WAY_KINDS: Record<WayKind, { label: string; color: string }> = {
   road: { label: "Minor road", color: "#A0A4AA" },
   major: { label: "Main road", color: "#555B63" },
   straight: { label: "Off-trail", color: "#B000D6" },
+  // Drawn straight because routing failed (the map draws these legs red too).
+  failed: { label: "Not routed", color: "#D32F2F" },
 };
 
 const SAC: Record<string, WayKind> = {

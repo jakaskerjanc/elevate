@@ -244,6 +244,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     <div class="potka-legend" data-legend hidden></div>
     <div class="potka-alert" data-warn hidden>${icon("warning", 16)}<span data-warn-text></span></div>
     <div class="potka-import" data-import hidden>
+      <i class="potka-import-swatch" aria-hidden="true"></i>
       <div><small>Imported track</small><b data-import-name></b></div>
       <button class="potka-btn" data-act="to-route" title="Simplify the track to about 20 points and route between them">Use as route</button>
       ${iconButton("close-import", "close", "Remove the imported track")}
@@ -304,7 +305,8 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     $("[data-warn]").hidden = !failed.length;
     if (failed.length) {
       // BRouter answered but found no way: often a path harder than the grade limit.
-      const noWay = failed.some((f) => f.startsWith("BRouter"));
+      // ("BRouter 500: ..." or "BRouter: ...", not a timeout or an unreachable server.)
+      const noWay = failed.some((f) => /^BRouter( \d{3})?:/.test(f));
       const hint = noWay && plan.sac < 6 ? " Harder trails may need a higher difficulty limit." : "";
       $("[data-warn-text]").textContent = `${failed.length} section${failed.length > 1 ? "s" : ""} not routed (straight line): ${failed[0]}.${hint}`;
     }

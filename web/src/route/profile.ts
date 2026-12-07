@@ -84,11 +84,13 @@ export class ProfileChart extends EventTarget {
       const label = el("text", { x: x + 6, y: Math.max(PAD.top + 10, y - 6), class: "tip" });
       const kind = this.data.kinds?.[Math.max(1, i)];
       label.textContent = `${formatDistance(this.data.dist[i])} · ${Math.round(e)} m${kind ? ` · ${WAY_KINDS[kind].label}` : ""}`;
-      if (x > this.size().width / 2) {
-        label.setAttribute("x", String(x - 6));
-        label.setAttribute("text-anchor", "end");
-      }
       this.cursor.append(label);
+      // Beside the point, on the side with more room, but never over the elevation axis or past
+      // the right edge.
+      const { width } = this.size();
+      const w = label.getComputedTextLength?.() ?? 0;
+      const left = x > width / 2 ? x - 6 - w : x + 6;
+      label.setAttribute("x", String(Math.max(PAD.left + 2, Math.min(width - PAD.right - w, left))));
     }
   }
 

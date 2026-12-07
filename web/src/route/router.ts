@@ -73,9 +73,18 @@ export function withFallback(router: Router): Router {
     } catch (e) {
       if (opts.signal?.aborted) throw e;
       const leg = await straightRouter(from, to, opts);
-      return { ...leg, error: e instanceof Error ? (e.name === "TimeoutError" ? "BRouter did not answer in 8 s" : e.message) : String(e) };
+      return { ...leg, error: describeError(e) };
     }
   };
+}
+
+function describeError(e: unknown): string {
+  if (!(e instanceof Error)) return String(e);
+  if (e.name === "TimeoutError") return "BRouter did not answer in 8 s";
+  // fetch() rejects with a TypeError ("Failed to fetch", "Load failed", ...) when the request
+  // never got an answer: offline, server down, or blocked.
+  if (e.name === "TypeError") return "BRouter could not be reached";
+  return e.message;
 }
 
 /** Runs at most `n` routing requests at a time; the rest wait in order. */

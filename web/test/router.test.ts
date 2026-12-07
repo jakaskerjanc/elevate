@@ -30,6 +30,15 @@ describe("router", () => {
     expect(leg.distance_m).toBeCloseTo(1112, -1);
   });
 
+  it("names an unreachable server instead of the browser's fetch error", async () => {
+    const offline: Router = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    const leg = await withFallback(offline)([14, 46], [14, 46.01], { profile: "x" });
+    expect(leg.routed).toBe(false);
+    expect(leg.error).toBe("BRouter could not be reached");
+  });
+
   it("does not fall back when cancelled", async () => {
     const ctrl = new AbortController();
     const failing: Router = async () => {
