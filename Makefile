@@ -19,10 +19,11 @@ GLYPHS  := $(PUBLIC)/glyphs/.built
 SPRITE_SRC := data/sprite-src
 SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
+PLACES  := $(PUBLIC)/places.json
 
-.PHONY: all pbf shp tiles contours dem show install web-install style-install assets glyphs sprites style dev test check-route compare ref-server ref clean-tiles release
+.PHONY: all pbf shp tiles contours dem places show install web-install style-install assets glyphs sprites style dev test check-route compare ref-server ref clean-tiles release
 
-all: tiles contours dem assets
+all: tiles contours dem assets places
 
 pbf: $(PBF)
 $(PBF):
@@ -67,6 +68,13 @@ $(DEM):
 	mkdir -p data/out
 	pmtiles extract $(MAPTERHORN) $@ --bbox=$(BBOX) --maxzoom=12
 
+# Place search index: named peaks, passes, huts, settlements, lakes, ... with kind, elevation and
+# importance, read from the same extract as the tiles (~1 min, ~0.4 MB gzipped). Plain Node, no
+# native tools: see web/scripts/build-places.ts.
+places: $(PLACES)
+$(PLACES): $(PBF) web/scripts/build-places.ts web/scripts/place-tags.ts web/scripts/osm-pbf.ts web/src/search/kinds.ts web/src/search/places.ts
+	cd web && node scripts/build-places.ts ../$(PBF) ../$@
+
 show: $(MAP)
 	pmtiles show $(MAP)
 
@@ -94,12 +102,12 @@ style: $(STYLE)
 $(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/elevate-res/*.svg)
 	cd style && node build-style.ts ../$(STYLE) ../$(SPRITE_SRC)
 
-# ---- GitHub Pages data: the tiles and generated style assets go on a GitHub Release, which
+# ---- GitHub Pages data: the tiles, generated style assets and place index go on a GitHub Release, which
 # .github/workflows/pages.yml downloads at build time (needs the gh CLI, logged in).
 RELEASE_TAG ?= site-data
-release: assets $(MAP) $(CONTOURS) $(DEM)
+release: assets $(PLACES) $(MAP) $(CONTOURS) $(DEM)
 	mkdir -p data/release
-	tar -czf data/release/web-assets.tar.gz -C $(PUBLIC) style.json glyphs sprites
+	tar -czf data/release/web-assets.tar.gz -C $(PUBLIC) style.json glyphs sprites places.json
 	gh release view $(RELEASE_TAG) >/dev/null 2>&1 || gh release create $(RELEASE_TAG) --title "Site data" --notes "Tiles and generated style assets for the GitHub Pages build (make release)."
 	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(CONTOURS) $(DEM) data/release/web-assets.tar.gz
 
@@ -110,16 +118,17 @@ web-install:
 style-install:
 	cd style && npm ci
 
-dev: assets
+dev: assets places
 	cd web && npm run dev
 
-# Unit tests of the route planner logic (vitest).
+# Unit tests of the route planner and place search logic (vitest).
 test:
 	cd web && npm test
 
 # End-to-end route planner check in headless Chromium against brouter.de (~12 requests):
-# routing, drag/undo request counts, GPX export/import, fallback. See web/scripts/check-route.ts.
-check-route: assets $(MAP) $(CONTOURS) $(DEM)
+# place search, routing, drag/undo request counts, GPX export/import, fallback.
+# See web/scripts/check-route.ts.
+check-route: assets places $(MAP) $(CONTOURS) $(DEM)
 	cd web && node scripts/check-route.ts
 
 # Renders the test views (web/scripts/views.json) into data/compare/ and writes a

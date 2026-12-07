@@ -1,5 +1,6 @@
-# Builds the web app and deploys it to GitHub Pages. The tiles (map, contours, DEM) and the
-# generated style assets (style.json, glyphs, sprites) are too big for git or need Rust tools,
+# Builds the web app and deploys it to GitHub Pages. The tiles (map, contours, DEM), the
+# generated style assets (style.json, glyphs, sprites) and the place search index (places.json)
+# are too big for git or are built from the OSM extract or with Rust tools,
 # so `make release` uploads them to the GitHub Release named below and this workflow pulls them
 # in. Run it from the Actions tab, or push to main.
 name: Deploy to GitHub Pages
@@ -31,7 +32,7 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Download tiles and style assets from the release
+      - name: Download tiles, style assets and the place index from the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -40,6 +41,8 @@ jobs:
           gh release download "$RELEASE_TAG" --dir data/release --pattern 'web-assets.tar.gz'
           tar -xzf data/release/web-assets.tar.gz -C web/public
           ls -la data/out web/public
+          # A release made before place search has no index; the site then works without search.
+          test -f web/public/places.json || echo "::warning::web-assets.tar.gz has no places.json: run make release"
       - name: Build
         working-directory: web
         run: |

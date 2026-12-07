@@ -90,7 +90,8 @@ function routerBase(param: string | null): string {
 
 /**
  * Opening a route: zoom to its waypoints, unless the URL's own map position already shows part
- * of it (a reload keeps a zoomed-in view). The panel covers the left (or, narrow, the bottom).
+ * of it (a reload keeps a zoomed-in view). The panel covers the left (or, narrow, the bottom;
+ * the place search the top).
  */
 function showPlan(map: maplibregl.Map, plan: Plan, hadView: boolean): void {
   const pts = plan.waypoints.map((w) => w.lngLat);
@@ -100,7 +101,7 @@ function showPlan(map: maplibregl.Map, plan: Plan, hadView: boolean): void {
   if (hadView && pts.some((p) => view.contains(p))) return;
   const narrow = window.innerWidth <= 600;
   const padding = narrow
-    ? { top: 40, right: 60, bottom: Math.round(window.innerHeight * 0.55) + 20, left: 20 }
+    ? { top: 70, right: 60, bottom: Math.round(window.innerHeight * 0.55) + 20, left: 20 }
     : { top: 50, right: 70, bottom: 50, left: 380 };
   map.fitBounds(bounds, { padding, maxZoom: 15, animate: false });
 }

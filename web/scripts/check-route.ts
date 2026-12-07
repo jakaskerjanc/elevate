@@ -4,6 +4,9 @@
 //   node scripts/check-route.ts
 //
 // 0. The info panel (legend, how routing works) is closed at start; (i) opens it, Esc closes it.
+// 0b. Place search: "/" focuses it; "triglav" lists the peak first; Enter flies there (in the
+//     middle of the map right of the panel), marks it and opens its popup; Escape closes it.
+//     Ctrl+K, then "vrsic" lists the Vršič pass (Prelaz Vršič) first.
 // 1. Sets the trail limit to T4 (Triglav's summit ridge), clicks 6 waypoints of a Triglav loop;
 //    all legs must be routed within 3 s.
 // 2. Drags the middle waypoint: exactly 2 requests.
@@ -19,6 +22,7 @@
 // 6. Reloads without the map position (must open zoomed to the route) and with an unreachable
 //    BRouter (?brouter=): every leg falls back to a straight line
 //    and the panel says so.
+// 7. Search "kredarica", pick it with the mouse, "Finish here": the route's end moves there.
 // Writes data/route-check/{route.png,potka.gpx}. Exits 1 on any failure.
 // Env: CHROMIUM (default /usr/bin/chromium).
 import { mkdirSync, readFileSync } from "node:fs";
@@ -40,6 +44,9 @@ const LOOP: [number, number][] = [
   [13.8447, 46.3715],
   [13.8985, 46.3445],
 ];
+
+// Triglav's summit in the place index (OSM node 26864958).
+const TRIGLAV: [number, number] = [13.83658, 46.3783];
 
 const failures: string[] = [];
 const check = (ok: boolean, what: string) => {
@@ -84,6 +91,42 @@ try {
   check(await info.isVisible() && (await info.textContent())!.includes("T4 alpine hiking"), "the (i) button opens the legend");
   await page.keyboard.press("Escape");
   check(await info.isHidden(), "Escape closes it");
+
+  // 0b. Place search.
+  await page.keyboard.press("/");
+  check(await page.evaluate(() => !!document.activeElement?.matches(".potka-search input")), '"/" focuses the place search');
+  await page.keyboard.type("triglav");
+  const firstResult = page.locator(".potka-search-list li").first();
+  await firstResult.waitFor();
+  const firstText = (await firstResult.textContent()) ?? "";
+  check(firstText.startsWith("Triglav") && firstText.includes("Peak · 2864 m"), `"triglav" lists the peak first ("${firstText}")`);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const m = window.potkaMap!;
+    return !m.isMoving() && Math.abs(m.getZoom() - 14.5) < 0.01;
+  }, null, { timeout: 30_000, polling: 100 });
+  const view = await page.evaluate((triglav) => {
+    const m = window.potkaMap!;
+    const p = m.project(triglav);
+    const panel = document.querySelector(".potka-panel:not(.potka-info)")!.getBoundingClientRect();
+    const c = m.getContainer();
+    return { x: p.x, y: p.y, free: (panel.right + c.clientWidth) / 2, h: c.clientHeight };
+  }, TRIGLAV);
+  check(Math.abs(view.x - view.free) < 40 && Math.abs(view.y - view.h / 2) < 40,
+    `Enter flies to Triglav at zoom 14.5, centred right of the panel (${Math.round(view.x)},${Math.round(view.y)} vs ${Math.round(view.free)},${view.h / 2})`);
+  check(await page.locator(".potka-search-pin").isVisible() && (await page.locator(".potka-place").textContent())!.includes("Start here"),
+    "the spot is marked and its popup offers Start here");
+  check(await page.evaluate(() => window.potkaRoute!.plan.waypoints.length === 0), "picking a place adds no waypoint");
+  await page.keyboard.press("Escape");
+  check(await page.locator(".potka-place").count() === 0 && await page.locator(".potka-search-pin").count() === 0, "Escape closes the popup and the mark");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("vrsic");
+  await page.waitForFunction(() => document.querySelector(".potka-search-list li b")?.textContent === "Prelaz Vršič", null, { timeout: 5_000 }).catch(() => {});
+  const vrsic = await page.locator(".potka-search-list li").first().textContent();
+  check(!!vrsic?.startsWith("Prelaz Vršič"), `Ctrl+K, "vrsic" → the Vršič pass first ("${vrsic}")`);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape"); // close the list, clear, leave the box
+  await page.evaluate(() => window.potkaMap!.jumpTo({ center: [13.875, 46.365], zoom: 12.2 }));
+  await idle(page);
 
   // 1. T4 limit, then six clicks.
   await page.click('[data-sac="4"]');
@@ -268,6 +311,17 @@ try {
   const warn = await p2.locator("[data-warn]").textContent();
   check(f.failed.length === 5 && f.pending === 0, `unreachable BRouter → 5 straight legs (${f.failed.length})`);
   check(!!warn && warn.includes("not routed") && !warn.includes("difficulty limit"), `panel warns: "${warn?.slice(0, 80)}…"`);
+
+  // 7. Search, pick with the mouse, "Finish here".
+  const kredarica = await p2.evaluate(async () => (await window.potkaSearch!.ready()).search("kredarica")[0].place);
+  await p2.click(".potka-search input");
+  await p2.keyboard.type("kredarica");
+  await p2.locator(".potka-search-list li").first().click();
+  await p2.locator(".potka-place [data-act=finish]").click();
+  const end = await p2.evaluate(() => window.potkaRoute!.plan.waypoints.map((w) => w.lngLat));
+  const [ex, ey] = end.at(-1)!;
+  check(end.length === 6 && Math.abs(ex - kredarica.lngLat[0]) < 1e-4 && Math.abs(ey - kredarica.lngLat[1]) < 1e-4,
+    `"Finish here" on ${kredarica.name} (${kredarica.kind}) moves the route's end there (${end.length} points)`);
 
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
 } finally {

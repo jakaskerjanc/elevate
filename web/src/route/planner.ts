@@ -64,6 +64,7 @@ export class Planner extends EventTarget {
   private dragUntil = 0;
   private popup?: maplibregl.Popup;
   private menu?: HTMLElement;
+  private overlays: (() => boolean)[] = [];
   private summaryCache?: RouteSummary;
   private readonly map: maplibregl.Map;
   private readonly router: Router;
@@ -314,9 +315,18 @@ export class Planner extends EventTarget {
   }
 
   // ------------------------------------------------------------------ waypoint popup, map menu
-  /** Closes the waypoint popup and the map menu; true if one was open. */
+  /**
+   * Another overlay (the place search popup) that a map click or Escape closes before doing
+   * anything else. `close` returns whether it was open.
+   */
+  addOverlay(close: () => boolean): void {
+    this.overlays.push(close);
+  }
+
+  /** Closes the waypoint popup, the map menu and other overlays; true if one was open. */
   closeOverlays(): boolean {
-    const open = !!this.popup || !!this.menu;
+    let open = !!this.popup || !!this.menu;
+    for (const close of this.overlays) open = close() || open;
     this.popup?.remove();
     this.popup = undefined;
     this.closeMenu();

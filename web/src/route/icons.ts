@@ -20,6 +20,15 @@ const paths = {
   route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
   warning: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  // place kinds (search results)
+  peak: '<path d="M2 20 9.5 6.5 14 14l2.5-3.5L22 20z"/><path d="m7.4 10.3 2.1 1.7 2-1.6"/>',
+  pass: '<path d="M2 20 7 6l5 8 5-8 5 14"/><path d="M12 17.5v2.5"/>',
+  hut: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+  town: '<path d="M3 20V10.5l5-3 5 3V20"/><path d="M13 20V6.5l4-2.5 4 2.5V20"/><path d="M2 20h20M6 13.5h4M16 10h2M16 14h2"/>',
+  water: '<path d="M2 9.5c2.5-2 4.5-2 7 0s4.5 2 7 0 4-1.5 6 0"/><path d="M2 15.5c2.5-2 4.5-2 7 0s4.5 2 7 0 4-1.5 6 0"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
 } as const;
 
 export type IconName = keyof typeof paths;
