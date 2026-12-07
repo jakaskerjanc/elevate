@@ -16,17 +16,46 @@ make install    # npm ci in web/ and style/
 make tiles      # data/out/map.pmtiles from the Slovenia OSM extract (~260 MB)
 make contours   # data/out/contours.pmtiles from Mapterhorn terrain tiles
 make dem        # data/out/dem.pmtiles for hillshading and elevations (~140 MB)
+make places     # web/public/places.json, the place search index (~1 min)
 make dev        # glyphs, sprites, style.json, then http://localhost:5173
 ```
 
-`make test` runs the unit tests and `make check-route` the end-to-end route planner check
-(about 10 requests to brouter.de).
+`make test` runs the unit tests and `make check-route` the end-to-end check of the place search
+and route planner (about 10 requests to brouter.de).
+
+## Place search
+
+The box at the top left (`/` or Ctrl+K) finds peaks, passes and saddles, huts and bivouacs,
+towns, villages and hamlets, lakes, waterfalls, caves, valleys and other named places.
+Arrows and Enter pick a result, Esc closes the list. A pick flies to the place, marks it, and
+opens a popup with *Start here*, *Finish here* and *Add to route*. Hovering a result shows A
+and B buttons that make it the route's start or finish at once (on touch screens they are
+always shown).
+
+Searches never leave the browser. `make places` reads about 25 000 named places from the
+same OSM extract as the tiles into `web/public/places.json` (1.6 MB, 0.43 MB gzipped), which is
+loaded the first time the box is used. The build needs only Node: a small PBF reader
+(`web/scripts/osm-pbf.ts`) makes three passes over the extract, the last two only for the
+outlines of lakes, huts and other places mapped as areas. Which tags count and how places
+are ranked is in `web/scripts/place-tags.ts`.
+
+Matching ignores case and diacritics ("vrsic" finds Vršič), allows one typo and Slovene case
+endings ("Kredarica" finds Triglavski dom na Kredarici), and also searches alternative and
+English names. Results are ranked by how well the name matches plus the place's importance
+(elevation for peaks and huts, rank for settlements, size for lakes, more for places with
+a Wikipedia article), so "vrsic" puts the Vršič pass before the small peaks named Vršič.
+Each result shows its kind, elevation and nearest town.
 
 ## Route planner
 
 - Click to add a point, Shift+click for a straight off-trail leg, drag a point to move it,
   click the route to insert one. Clicking a point opens a popup with its elevation, a
   straight-line switch and Delete. Right-click for "Start here" / "Finish here".
+- "Finish here" on an empty map sets the finish (B) first; the next click then sets the
+  start (A). Deleting the start of a two-point route likewise leaves the finish as B.
+- With only one end set (A or B), a line in the route's style follows the mouse and shows the
+  straight-line distance (dotted while Shift is held, like the leg Shift+click would add).
+  Right-click then removes that point (Ctrl+Z brings it back) instead of opening the menu.
 - Ctrl+Z and Ctrl+Shift+Z undo and redo.
 - The side panel shows distance, walking time (DIN 33466), ascent and descent, and an
   elevation profile coloured by trail grade and way type. Elevations come from `dem.pmtiles`.
@@ -39,7 +68,7 @@ make dev        # glyphs, sprites, style.json, then http://localhost:5173
 
 The (i) button opens a legend and a short explanation of the planner.
 
-Code is in `web/src/route/`.
+Code is in `web/src/route/`; the place search is in `web/src/search/`.
 
 ## Deploying
 
@@ -49,7 +78,8 @@ named `site-data`:
 
 1. In Settings → Pages, set Source to "GitHub Actions".
 2. Run `make release` (needs `gh auth login`) to upload the three `.pmtiles` files and
-   `web-assets.tar.gz`. Repeat after rebuilding tiles or changing the style.
+   `web-assets.tar.gz` (style assets and the place index). Repeat after rebuilding tiles or
+   changing the style.
 3. Run the workflow. The site is about 530 MB, under the 1 GB Pages limit.
 
 For the custom domain, add `CNAME potka → <user>.github.io` in DNS, then set the domain and

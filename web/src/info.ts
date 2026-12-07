@@ -104,10 +104,8 @@ const CONTENT = `
     4 km/h on the flat, 300 m/h up, 500 m/h down; the larger of the flat and the vertical time counts
     in full, plus half of the smaller. No breaks are included.</p>
     <p><b>Elevations</b> come from a lidar-based terrain model (Mapterhorn), the same one that shades
-    the map. Gain and loss ignore bumps under 5 m. <b>Uphill/downhill distance</b> counts the stretches
-    that climb or drop at least 2 %.</p>
-    <p class="potka-muted">Grades and paths come from OpenStreetMap and can be missing or wrong. Check
-    the conditions before you go.</p>
+    the map. Gain and loss ignore bumps under 5 m.</p>
+    <p><b>Uphill/downhill distance</b> counts the stretches that climb or drop at least 2 %.</p>
   </section>`;
 
 /** The (i) map control; it toggles the info panel. */

@@ -159,14 +159,6 @@ body,
 .potka-seg button[aria-pressed="true"]::after { opacity: 1; }
 .potka-seg button:focus-visible { outline: 2px solid var(--potka-accent); outline-offset: 1px; }
 
-.potka-empty {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--potka-radius-sm);
-  background: var(--potka-subtle);
-  color: var(--potka-muted);
-}
-
 .potka-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
 .potka-stat { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .potka-stat .potka-icon { color: var(--potka-muted); }
@@ -215,7 +207,6 @@ body,
 .potka-import small { display: block; font-size: 11px; color: var(--potka-muted); }
 .potka-import b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.potka-hint { margin: 0; font-size: 11.5px; color: var(--potka-muted); }
 
 /* ---- elevation chart (inside the panel) */
 .potka-profile { position: relative; height: 130px; }
@@ -270,6 +261,19 @@ body,
 }
 .potka-badge-start { background: var(--potka-start); }
 .potka-badge-end { background: var(--potka-end); }
+
+/* Straight-line distance from a lone waypoint to the pointer (next to the pointer). */
+.potka-guide-label {
+  padding: 4px 8px;
+  border-radius: 11px;
+  background: var(--potka-surface);
+  color: var(--potka-text);
+  box-shadow: var(--potka-shadow);
+  font: 600 12px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* ---- waypoint popup */
 .potka-popup .maplibregl-popup-content {
@@ -358,7 +362,7 @@ body,
 .potka-info .potka-panel-head { padding-bottom: 6px; }
 .potka-info h2 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
 .potka-info section h2:not(:first-child) { margin-top: 12px; }
-.potka-info p { margin: 0 0 8px; color: var(--potka-muted); font-size: 12px; }
+.potka-info p { margin: 0 0 14px; color: var(--potka-muted); font-size: 12px; }
 .potka-info p b { color: var(--potka-text); font-weight: 600; }
 .potka-info a { color: inherit; }
 .potka-legend-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
@@ -368,7 +372,6 @@ body,
 .potka-swatch { flex: none; display: block; width: 48px; height: 14px; margin-top: 1px; }
 .potka-markers { display: flex; gap: 3px; height: auto; }
 .potka-markers .potka-badge { min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; border-radius: 8px; }
-.potka-muted { font-style: italic; }
 .maplibregl-ctrl-group .potka-info-btn { display: flex; align-items: center; justify-content: center; color: var(--potka-text); }
 .maplibregl-ctrl-group .potka-info-btn[aria-expanded="true"] { background: var(--potka-hover); }
 
@@ -386,6 +389,120 @@ body,
   background: rgba(255, 255, 255, 0.85);
   font: 11px system-ui, sans-serif;
 }
+
+/* ---- place search (top left, the route panel below it; full width at the top on a phone) */
+.potka-panel:not(.potka-info) {
+  top: 60px;
+  max-height: calc(100% - 100px);
+}
+.potka-search {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  width: 340px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.potka-search:focus-within { box-shadow: var(--potka-shadow), 0 0 0 2px rgba(58, 64, 72, 0.35); }
+.potka-search-box { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 5px 0 12px; }
+.potka-search-box > .potka-icon { color: var(--potka-muted); }
+.potka-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--potka-text);
+  font: 14px system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.potka-search input::placeholder { color: var(--potka-muted); }
+.potka-search input::-webkit-search-cancel-button { display: none; }
+.potka-search kbd {
+  margin-right: 7px;
+  padding: 1px 6px;
+  border: 1px solid var(--potka-line);
+  border-radius: 4px;
+  color: var(--potka-muted);
+  font: 11px/16px ui-monospace, monospace;
+}
+.potka-search:focus-within kbd,
+.potka-search:has(input:not(:placeholder-shown)) kbd { display: none; }
+.potka-search-list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-top: 1px solid var(--potka-line);
+  max-height: min(440px, calc(100vh - 80px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.potka-search-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--potka-radius-sm);
+  cursor: pointer;
+}
+.potka-search-list li:hover,
+.potka-search-list li[aria-selected="true"] { background: var(--potka-hover); }
+.potka-search-list .potka-icon { color: var(--potka-muted); }
+.potka-search-list li > div { min-width: 0; }
+.potka-search-list b { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.potka-search-list b i { font-style: normal; font-weight: 400; color: var(--potka-muted); }
+.potka-search-list small { display: block; font-size: 11.5px; color: var(--potka-muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A and B buttons on the hovered result (always shown where there is no hover). */
+.potka-search-ends { display: none; flex: none; gap: 6px; margin-left: auto; }
+.potka-search-list li:hover .potka-search-ends { display: flex; }
+.potka-search-ends button {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.potka-search-ends button:hover { filter: brightness(1.12); transform: scale(1.1); }
+@media (hover: none) {
+  .potka-search-ends { display: flex; gap: 8px; }
+  .potka-search-ends button { width: 30px; height: 30px; font-size: 12px; }
+}
+.potka-search-status { margin: 0; padding: 10px 12px; border-top: 1px solid var(--potka-line); color: var(--potka-muted); font-size: 12px; }
+
+/* The picked place: a dot with a ring that pulses a few times. */
+.potka-search-pin {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: var(--potka-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.potka-search-pin::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid var(--potka-text);
+  opacity: 0;
+  animation: potka-pulse 1.1s ease-out 4;
+}
+@keyframes potka-pulse {
+  from { transform: scale(1); opacity: 0.8; }
+  to { transform: scale(4); opacity: 0; }
+}
+.potka-place .potka-pop-head .potka-icon { color: var(--potka-muted); }
+.potka-place-actions { display: flex; flex-direction: column; gap: 4px; }
+.potka-place-actions .potka-btn { justify-content: flex-start; }
+.potka-place-actions [data-act="start"] .potka-icon { color: var(--potka-start); }
+.potka-place-actions [data-act="finish"] .potka-icon { color: var(--potka-end); }
 
 @media (max-width: 600px) {
   .potka-info {
@@ -407,3 +524,20 @@ body,
   }
 }
 .potka-info .potka-panel-head h1 .potka-icon { color: var(--potka-muted); }
+
+@media (max-width: 600px) {
+  .potka-search {
+    left: 10px;
+    right: 52px;
+    width: auto;
+  }
+  /* 16 px: iOS does not zoom into the field on focus */
+  .potka-search input { font-size: 16px; }
+  .potka-search kbd { display: none; }
+  .potka-search-list { max-height: 60vh; }
+  .potka-search-list li { padding: 9px 8px; }
+  .potka-info {
+    top: 60px;
+    max-height: calc(60% - 50px);
+  }
+}

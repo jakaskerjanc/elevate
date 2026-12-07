@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  addWaypoint, emptyPlan, History, insertWaypoint, legSpecs, moveWaypoint, planFromParams, planToParams,
-  removeWaypoint, reversePlan, setAvoidClimb, setSac, type Plan,
+  addWaypoint, clearPlan, emptyPlan, History, insertWaypoint, legSpecs, moveWaypoint, planFromParams, planFromPoints,
+  planToParams, removeWaypoint, reversePlan, setAvoidClimb, setFinish, setSac, setStart, waypointRole, type Plan,
 } from "../src/route/plan.ts";
 import type { LngLat } from "../src/route/geo.ts";
 
@@ -122,5 +122,64 @@ describe("start, finish, straight", () => {
     expect(setStart(emptyPlan(), [13.7, 46.2]).waypoints).toHaveLength(1);
     const straight = setSnap(plan, plan.waypoints[2].id, false);
     expect(legSpecs(straight).map((l) => l.mode)).toEqual(["hiking-mountain", "straight", "hiking-mountain"]);
+  });
+});
+
+describe("a finish set before the start", () => {
+  const A: LngLat = [13.7, 46.2];
+  const B: LngLat = [13.9, 46.4];
+  const C: LngLat = [13.8, 46.3];
+  const coords = (p: Plan) => p.waypoints.map((w) => w.lngLat);
+  const roles = (p: Plan) => p.waypoints.map((_, i) => waypointRole(p, i));
+
+  it("Finish here on an empty map makes the point the finish (B)", () => {
+    const b = setFinish(emptyPlan(), B);
+    expect(roles(b)).toEqual(["finish"]);
+    expect(roles(addWaypoint(emptyPlan(), A))).toEqual(["start"]);
+  });
+
+  it("the next point added becomes the start, before the finish", () => {
+    const ab = addWaypoint(setFinish(emptyPlan(), B), A);
+    expect(coords(ab)).toEqual([A, B]);
+    expect(roles(ab)).toEqual(["start", "finish"]);
+    expect(ab.loneFinish).toBeUndefined();
+    // Shift+click: a straight leg from the new start to the finish.
+    expect(legSpecs(addWaypoint(setFinish(emptyPlan(), B), A, false))[0].mode).toBe("straight");
+    // Then points go on after the finish, as always.
+    expect(coords(addWaypoint(ab, C))).toEqual([A, B, C]);
+  });
+
+  it("Start here adds the start, Finish here moves the lone finish", () => {
+    const b = setFinish(emptyPlan(), B);
+    expect(coords(setStart(b, A))).toEqual([A, B]);
+    const moved = setFinish(b, C);
+    expect(coords(moved)).toEqual([C]);
+    expect(roles(moved)).toEqual(["finish"]);
+    expect(moved.waypoints[0].id).toBe(b.waypoints[0].id);
+  });
+
+  it("removing the start of a two-point route leaves the finish; removing the finish leaves the start", () => {
+    const ab = planFromPoints([A, B]);
+    expect(roles(removeWaypoint(ab, ab.waypoints[0].id))).toEqual(["finish"]);
+    expect(roles(removeWaypoint(ab, ab.waypoints[1].id))).toEqual(["start"]);
+    expect(removeWaypoint(removeWaypoint(ab, ab.waypoints[0].id), ab.waypoints[1].id).loneFinish).toBeUndefined();
+    const abc = planFromPoints([A, C, B]);
+    expect(roles(removeWaypoint(abc, abc.waypoints[0].id))).toEqual(["start", "finish"]);
+  });
+
+  it("reversing swaps a lone start and finish; clearing forgets it", () => {
+    const b = setFinish(emptyPlan(), B);
+    expect(roles(reversePlan(b))).toEqual(["start"]);
+    expect(roles(reversePlan(reversePlan(b)))).toEqual(["finish"]);
+    expect(clearPlan(b).loneFinish).toBeUndefined();
+  });
+
+  it("survives the link and storage form", () => {
+    const b = setFinish(emptyPlan(), B);
+    expect(planToParams(b).f).toBe("1");
+    expect(roles(planFromParams(new URLSearchParams(planToParams(b)))!)).toEqual(["finish"]);
+    expect(planToParams(addWaypoint(emptyPlan(), A)).f).toBeUndefined();
+    // f only means something with one point.
+    expect(planFromParams(new URLSearchParams(`${new URLSearchParams(planToParams(planFromPoints([A, B])))}&f=1`))!.loneFinish).toBeUndefined();
   });
 });

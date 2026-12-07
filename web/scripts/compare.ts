@@ -81,7 +81,7 @@ try {
   await page.waitForFunction(() => window.potkaMap?.loaded(), null, { timeout: 30_000 });
   // The references are bare map images: hide zoom buttons, scale bar, attribution and the
   // route planner's panel and profile.
-  await page.addStyleTag({ content: ".maplibregl-control-container, .potka-panel, .potka-profile { display: none !important; }" });
+  await page.addStyleTag({ content: ".maplibregl-control-container, .potka-panel, .potka-search, .potka-profile { display: none !important; }" });
   if (!allLayers) {
     await page.evaluate((ids) => ids.forEach((id) => window.potkaMap!.setLayoutProperty(id, "visibility", "none")), config.hideLayers ?? []);
   }

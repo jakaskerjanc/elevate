@@ -9,4 +9,7 @@ web/dist/
 web/public/style.json
 web/public/glyphs/
 web/public/sprites/
+
+# place search index (make places)
+web/public/places.json
 style/node_modules/

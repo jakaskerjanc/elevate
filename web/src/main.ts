@@ -7,6 +7,7 @@ import "./style.css";
 import { InfoControl } from "./info.ts";
 import { setupRoutePlanner } from "./route/index.ts";
 import type { Planner } from "./route/planner.ts";
+import { setupPlaceSearch, type PlaceSearch } from "./search/index.ts";
 
 // MapLibre 6 finds its worker next to its own module via import.meta.url. Vite's
 // dependency pre-bundling moves the module, so point at the worker explicitly.
@@ -46,6 +47,9 @@ const map = new maplibregl.Map({
   hash: "map",
   // No credits on the map (deliberate); the sources' attribution strings stay in style.json.
   attributionControl: false,
+  // Shift+click adds a point reached in a straight line; MapLibre's Shift+drag box zoom would
+  // swallow those clicks.
+  boxZoom: false,
 });
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new InfoControl());
@@ -56,9 +60,12 @@ declare global {
   interface Window {
     potkaMap?: maplibregl.Map;
     potkaRoute?: Planner;
+    potkaSearch?: PlaceSearch;
   }
 }
 window.potkaMap = map;
 map.once("load", () => {
-  window.potkaRoute = setupRoutePlanner(map, new URL("tiles/dem.pmtiles", document.baseURI).href, hadView);
+  const planner = setupRoutePlanner(map, new URL("tiles/dem.pmtiles", document.baseURI).href, hadView);
+  window.potkaRoute = planner;
+  window.potkaSearch = setupPlaceSearch(map, planner, new URL("places.json", document.baseURI).href);
 });
