@@ -1,7 +1,7 @@
 // Elevations from the terrain archive the hillshade uses (tiles/dem.pmtiles: Mapterhorn,
 // Terrarium-encoded WebP, 512 px tiles up to z12, ~13 m cells in Slovenia). Used for every
 // point of the planned route and for imported tracks, so all profiles come from one DEM.
-import { PMTiles } from "pmtiles";
+import type { Dem } from "../dem.ts";
 
 /** Terrarium encoding: metres = R·256 + G + B/256 − 32768. */
 export const terrarium = (r: number, g: number, b: number): number => r * 256 + g + b / 256 - 32768;
@@ -77,14 +77,13 @@ export class DemSampler {
   }
 }
 
-/** Tile source reading a Terrarium PMTiles archive in the browser. */
-export function pmtilesSource(url: string): TileSource {
-  const archive = new PMTiles(url);
+/** Tile source decoding the app's DEM tiles (web/src/dem.ts, shared with the hillshading). */
+export function demTileSource(dem: Dem): TileSource {
   return async (z, x, y) => {
-    const tile = await archive.getZxy(z, x, y);
-    if (!tile) return undefined;
+    const data = await dem.tile(z, x, y);
+    if (!data) return undefined;
     // No colour management or premultiplication: the pixel values are data, not colours.
-    const bitmap = await createImageBitmap(new Blob([tile.data], { type: "image/webp" }), {
+    const bitmap = await createImageBitmap(new Blob([data], { type: "image/webp" }), {
       colorSpaceConversion: "none",
       premultiplyAlpha: "none",
     });

@@ -13,9 +13,8 @@ and `cargo install spreet build_pbf_glyphs`.
 
 ```bash
 make install    # npm ci in web/ and style/
-make tiles      # data/out/map.pmtiles from the Slovenia OSM extract (~260 MB)
-make contours   # data/out/contours.pmtiles from Mapterhorn terrain tiles
-make dem        # data/out/dem.pmtiles for hillshading and elevations (~140 MB)
+make tiles      # data/out/map.pmtiles from the Slovenia OSM extract
+make dem        # data/out/dem.pmtiles for hillshading, contours and elevations (~140 MB)
 make places     # web/public/places.json, the place search index (~1 min)
 make dev        # glyphs, sprites, style.json, then http://localhost:5173
 ```
@@ -77,10 +76,10 @@ Code is in `web/src/route/`; the place search is in `web/src/search/`.
 named `site-data`:
 
 1. In Settings → Pages, set Source to "GitHub Actions".
-2. Run `make release` (needs `gh auth login`) to upload the three `.pmtiles` files and
+2. Run `make release` (needs `gh auth login`) to upload the two `.pmtiles` files and
    `web-assets.tar.gz` (style assets and the place index). Repeat after rebuilding tiles or
    changing the style.
-3. Run the workflow. The site is about 530 MB, under the 1 GB Pages limit.
+3. Run the workflow. The site must stay under the 1 GB Pages limit.
 
 For the custom domain, add `CNAME potka → <user>.github.io` in DNS, then set the domain and
 "Enforce HTTPS" in Settings → Pages.
@@ -104,7 +103,19 @@ The style is generated from `style/src/*.ts`; don't edit `web/public/style.json`
 Colours, patterns, icons and rules are ported from Elevate 5.7 by Tobias Kühn, so the style
 is licensed **CC BY-NC-SA 4.0** (see `style/LICENSE.md`). The Elevate SVGs are kept unchanged
 in `style/elevate-res/`. Text is set in Liberation Sans and Serif. Contours and hillshading
-use Mapterhorn terrain (ARSO lidar in Slovenia, CC BY 4.0).
+use Mapterhorn terrain (ARSO lidar in Slovenia, CC BY 4.0). Both are drawn from `dem.pmtiles`
+in the browser: [maplibre-contour](https://github.com/onthegomap/maplibre-contour) traces the
+contour lines from the same tiles the hillshading uses, so they cost no extra download
+(`web/src/dem.ts`).
+
+### Download size
+
+`make bench BENCH=before` drives the map through a fixed tour in headless Chromium (load, fly to
+the views in `web/scripts/views.json`, zoom in, pan, zoom out) and saves the bytes downloaded
+per file and per step to `data/bench/before.json`. Rebuild the tiles or the style, run
+`make bench BENCH=after`, then `cd web && node scripts/bench.ts --compare before after`.
+Text files are counted at their estimated gzipped size, as GitHub Pages sends them. Runs of the
+same build differ by about 5 %, because animated moves load slightly different tiles.
 
 ### Comparing against Elevate
 

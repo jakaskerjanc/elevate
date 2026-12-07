@@ -12,6 +12,7 @@
     "check-route": "node scripts/check-route.ts"
   },
   "dependencies": {
+    "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^6.21.0",
     "pmtiles": "^4.5.0"
   },

@@ -18,22 +18,21 @@ preferred_language_attribute = "name:latin"
 -- If OSM's name tag differs, then write it into this attribute (usually "name_int"):
 default_language_attribute = "name_int"
 -- Also write these languages if they differ - for example, { "de", "fr" }
-additional_languages = { "en" }
+additional_languages = {}  -- potka: the style shows no English names (style/src/util.ts bilingualLabel would need "en")
 --------
 
 -- way_function only reads tags (and IsClosed/NextRelation) and calls tilemaker's functions: tilemaker may replay it
 way_memo = true
 -- Tag values way_function only tests for being empty and copies unchanged into these attributes:
 -- the memo replays such ways with each way's own value
--- (ref: also its length, into ref_length)
 -- name: only without other languages, as SetNameAttributes then compares them with name
 local name_memo = (preferred_language == nil and #additional_languages == 0) and { preferred_language_attribute } or nil
-way_memo_values = { name = name_memo, ["addr:housenumber"] = { "housenumber" }, ref = { "ref", ref_length = "length" } }
+way_memo_values = { name = name_memo, ref = { "ref" } }
 -- way_function uses NextRelation() only to test for a relation, and the relations' tags only through FindInRelation
 way_memo_relations = true
 -- node_function, likewise (the same tags: node_function only tests them for being empty and copies them unchanged)
 node_memo = true
-node_memo_values = { name = name_memo, ["addr:housenumber"] = { "housenumber" } }
+node_memo_values = { name = name_memo }
 
 -- Enter/exit Tilemaker
 function init_function(name,is_first)
@@ -97,7 +96,7 @@ pavedValues = Set { "paved", "acrylic", "asphalt", "brick", "bricks", "cement", 
 
 -- Process node tags
 
-node_keys = { "addr:housenumber","aerialway","aeroway","amenity","barrier","highway","historic","leisure","natural","office","place","railway","shop","sport","tourism","waterway" }
+node_keys = { "aerialway","aeroway","amenity","barrier","highway","historic","leisure","natural","office","place","railway","shop","sport","tourism","waterway" }
 
 -- Get admin level which the place node is capital of.
 -- Returns nil in case of invalid capital and for places which are not capitals.
@@ -196,21 +195,14 @@ function node_function()
 	if aeroway == "aerodrome" then
 		Layer("aerodrome_label", false)
 		SetNameAttributes()
-		Attribute("iata", Find("iata"))
 		SetEleAttributes()
-		Attribute("icao", Find("icao"))
 
 		local aerodrome_value = Find("aerodrome")
 		local class
 		if aerodromeValues[aerodrome_value] then class = aerodrome_value else class = "other" end
 		Attribute("class", class)
 	end
-	-- Write 'housenumber'
-	local housenumber = Find("addr:housenumber")
-	if housenumber~="" then
-		Layer("housenumber", false)
-		Attribute("housenumber", housenumber)
-	end
+	-- potka: no 'housenumber' layer (the style draws no house numbers)
 
 	-- Write 'place'
 	-- note that OpenMapTiles has a rank for countries (1-3), states (1-6) and cities (1-10+);
@@ -266,7 +258,7 @@ function node_function()
 					iso_a2 = FindInRelation("ISO3166-1:alpha2")
 				end
 			end
-			Attribute("iso_a2", iso_a2)
+			-- potka: iso_a2 not written (unused by the style)
 		end
 		SetNameAttributes()
 		return
@@ -439,9 +431,7 @@ function write_to_transportation_layer(minzoom, highway_class, subclass, ramp, s
 	if subclass and subclass ~= "" then
 		Attribute("subclass", subclass)
 	end
-	local accessMinzoom = 9
-	local layer = tonumber(Find("layer")) or 0
-	AttributeInteger("layer", math.floor(layer), accessMinzoom)
+	-- potka: only the attributes the style reads (no layer, ramp, oneway, access, toll, ...)
 	SetBrunnelAttributes()
 	-- We do not write any other attributes for areas.
 	if is_area then
@@ -449,29 +439,14 @@ function write_to_transportation_layer(minzoom, highway_class, subclass, ramp, s
 		return
 	end
 	MinZoom(minzoom)
-	if ramp then AttributeInteger("ramp",1) end
 
 	-- Service
 	if (is_rail or highway_class == "service") and (service and service ~="") then Attribute("service", service) end
 
 	if is_road then
-		local oneway = Find("oneway")
-		if oneway == "yes" or oneway == "1" then
-			AttributeInteger("oneway",1)
-		end
-		if oneway == "-1" then
-			-- **** TODO
-		end
 		local surfaceMinzoom = 12
 		local surface = GetSurface()
 		if surface ~= "" then Attribute("surface", surface, surfaceMinzoom) end
-		if Holds("access") then Attribute("access", Find("access"), accessMinzoom) end
-		if Holds("bicycle") then Attribute("bicycle", Find("bicycle"), accessMinzoom) end
-		if Holds("foot") then Attribute("foot", Find("foot"), accessMinzoom) end
-		if Holds("horse") then Attribute("horse", Find("horse"), accessMinzoom) end
-		AttributeBoolean("toll", Find("toll") == "yes", accessMinzoom)
-		if Find("expressway") == "yes" then AttributeBoolean("expressway", true, 7) end
-		if Holds("mtb_scale") then Attribute("mtb_scale", Find("mtb:scale"), 10) end
 		-- potka: trail difficulty and visibility on paths, grade on tracks
 		if highway_class == "path" then
 			local sac = sacScaleGrade[Find("sac_scale")]
@@ -522,7 +497,6 @@ function way_function()
 	local public_transport  = Find("public_transport")
 	local place = Find("place")
 	local is_closed = IsClosed()
-	local housenumber = Find("addr:housenumber")
 	local write_name = false
 	local construction = Find("construction")
 
@@ -706,12 +680,10 @@ function way_function()
 				MinZoom(minzoom)
 				SetNameAttributes()
 				Attribute("class",h)
-				Attribute("network","road") -- **** could also be us-interstate, us-highway, us-state
 				if subclass then Attribute("subclass", highway) end
 				local ref = Find("ref")
 				if ref~="" then
 					Attribute("ref",ref)
-					AttributeInteger("ref_length",ref:len())
 				end
 			end
 		end
@@ -774,9 +746,7 @@ function way_function()
 	if aeroway=="aerodrome" then
 		LayerAsCentroid("aerodrome_label")
 		SetNameAttributes()
-		Attribute("iata", Find("iata"))
 		SetEleAttributes()
-		Attribute("icao", Find("icao"))
 
 		local aerodrome = Find(aeroway)
 		local class
@@ -830,15 +800,11 @@ function way_function()
 	-- Set 'building' and associated
 	if building~="" then
 		Layer("building", true)
-		SetBuildingHeightAttributes()
+		-- potka: no render_height (the style draws flat buildings)
 		SetMinZoomByArea()
 	end
 
-	-- Set 'housenumber'
-	if housenumber~="" then
-		LayerAsCentroid("housenumber")
-		Attribute("housenumber", housenumber)
-	end
+	-- potka: no 'housenumber' layer
 
 	-- Set 'water'
 	-- water mapping : based on OMT v3.15 https://github.com/openmaptiles/openmaptiles/blob/master/layers/water/water.yaml
@@ -958,16 +924,7 @@ function WritePOI(class,subclass,rank)
 	Attribute("class", class)
 	Attribute("subclass", subclass)
 	SetEleAttributes()  -- potka: huts and other POIs show their elevation
-	-- layer defaults to 0
-	local layer = tonumber(Find("layer")) or 0
-	AttributeInteger("layer", math.floor(layer))
-	-- indoor defaults to false
-	AttributeBoolean("indoor", (Find("indoor") == "yes"))
-	-- level has no default
-	local level = tonumber(Find("level"))
-	if level then
-		AttributeInteger("level", math.floor(level))
-	end
+	-- potka: no layer, indoor or level (unused by the style)
 end
 
 -- Write a protected area to the 'park' layer (from a way, a multipolygon or a boundary relation)
@@ -1030,14 +987,12 @@ function SetNameAttributes()
 	end
 end
 
--- Set ele and ele_ft on any object
+-- Set ele on any object (potka: no ele_ft)
 function SetEleAttributes()
 	local ele = Find("ele")
 	if ele ~= "" then
 		local meter = math.floor(tonumber(ele) or 0)
-		local feet = math.floor(meter * 3.2808399)
 		AttributeNumeric("ele", meter)
-		AttributeNumeric("ele_ft", feet)
 	end
 end
 
