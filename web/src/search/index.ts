@@ -1,7 +1,8 @@
 // The place search box (top left, above the route panel; top of the screen on a phone). The
 // index (places.json, ~0.4 MB gzipped) is fetched on first use and searched in the browser:
 // searches never leave the page. Picking a result flies there, marks the spot and opens a popup
-// with "Start here", "Finish here" and "Add to route".
+// with "Start here", "Finish here" and "Add to route". Hovering a result shows A and B buttons that
+// make it the route's start or finish straight away.
 import * as maplibregl from "maplibre-gl";
 import { addWaypoint, setFinish, setStart } from "../route/plan.ts";
 import type { Planner } from "../route/planner.ts";
@@ -109,7 +110,18 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
     const li = document.createElement("li");
     li.id = `potka-search-opt-${i}`;
     li.setAttribute("role", "option");
-    li.innerHTML = `${icon(KINDS[r.place.kind].icon as IconName, 18)}<div><b></b><small></small></div>`;
+    li.innerHTML = `${icon(KINDS[r.place.kind].icon as IconName, 18)}<div><b></b><small></small></div>
+      <span class="potka-search-ends">
+        <button class="potka-badge potka-badge-start" data-end="start" tabindex="-1" title="Start here">A</button>
+        <button class="potka-badge potka-badge-end" data-end="finish" tabindex="-1" title="Finish here">B</button>
+      </span>`;
+    for (const b of li.querySelectorAll<HTMLButtonElement>("[data-end]")) {
+      b.setAttribute("aria-label", `${b.title}: ${r.place.name}`);
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setEnd(i, b.dataset.end as "start" | "finish");
+      });
+    }
     const b = li.querySelector("b")!;
     b.textContent = r.place.name;
     if (r.alias) {
@@ -133,6 +145,20 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
     setOpen(false);
     input.blur(); // and on a phone, put the keyboard away
     pick(r.place);
+  };
+
+  /** The A/B buttons of a result: that place becomes the route's start or finish, no popup. */
+  const setEnd = (i: number, end: "start" | "finish") => {
+    const r = results[i];
+    if (!r) return;
+    input.value = r.place.name;
+    clear.hidden = false;
+    setOpen(false);
+    input.blur();
+    planner.closeOverlays();
+    const at = r.place.lngLat;
+    planner.commit(end === "start" ? setStart(planner.plan, at) : setFinish(planner.plan, at));
+    showEnd(map, planner.plan.waypoints.map((w) => w.lngLat), r.place);
   };
 
   input.addEventListener("focus", () => {
@@ -246,11 +272,27 @@ export function describe(p: Place): string {
 }
 
 /**
- * Offset that centres a fly-to in the part of the map the panels leave free (right of the route
- * panel on a wide screen; between the search box and the bottom panel on a phone), or lower in
- * it when the popup would not fit above.
+ * After setting an end from the search: with a route of two or more points, show all of it in the
+ * free part of the map; with one point, fly to the place.
  */
-function freeAreaOffset(map: maplibregl.Map): [number, number] {
+function showEnd(map: maplibregl.Map, points: [number, number][], place: Place): void {
+  if (points.length < 2) {
+    map.flyTo({ center: place.lngLat, zoom: place.zoom ?? KINDS[place.kind].zoom, offset: freeAreaOffset(map), essential: true });
+    return;
+  }
+  const c = map.getContainer().getBoundingClientRect();
+  const [left, top, right, bottom] = freeArea(map);
+  const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]));
+  const pad = 40;
+  map.fitBounds(bounds, {
+    padding: { left: left + pad, top: top + pad, right: c.width - right + pad, bottom: c.height - bottom + pad },
+    maxZoom: KINDS[place.kind].zoom,
+    essential: true,
+  });
+}
+
+/** The part of the map the panels leave free: [left, top, right, bottom] in map pixels. */
+function freeArea(map: maplibregl.Map): [number, number, number, number] {
   const c = map.getContainer().getBoundingClientRect();
   let [left, top, right, bottom] = [0, 0, c.width, c.height];
   const panel = document.querySelector(".potka-panel:not(.potka-info)")?.getBoundingClientRect();
@@ -258,6 +300,17 @@ function freeAreaOffset(map: maplibregl.Map): [number, number] {
   if (panel && panel.width > c.width * 0.6) bottom = Math.min(bottom, panel.top - c.top);
   else if (panel) left = Math.max(left, panel.right - c.left);
   if (search && search.width > c.width * 0.6) top = Math.max(top, search.bottom - c.top);
+  return [left, top, right, bottom];
+}
+
+/**
+ * Offset that centres a fly-to in the part of the map the panels leave free (right of the route
+ * panel on a wide screen; between the search box and the bottom panel on a phone), or lower in
+ * it when the popup would not fit above.
+ */
+function freeAreaOffset(map: maplibregl.Map): [number, number] {
+  const c = map.getContainer().getBoundingClientRect();
+  const [left, top, right, bottom] = freeArea(map);
   // Low enough that the place's popup (about 200 px, above the point) fits under the search box.
   const y = Math.max((top + bottom) / 2, Math.min(top + POPUP_ROOM, bottom - 30));
   return [Math.round((left + right - c.width) / 2), Math.round(y - c.height / 2)];

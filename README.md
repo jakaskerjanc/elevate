@@ -28,7 +28,9 @@ and route planner (about 10 requests to brouter.de).
 The box at the top left (`/` or Ctrl+K) finds peaks, passes and saddles, huts and bivouacs,
 towns, villages and hamlets, lakes, waterfalls, caves, valleys and other named places.
 Arrows and Enter pick a result, Esc closes the list. A pick flies to the place, marks it, and
-opens a popup with *Start here*, *Finish here* and *Add to route*.
+opens a popup with *Start here*, *Finish here* and *Add to route*. Hovering a result shows A
+and B buttons that make it the route's start or finish at once (on touch screens they are
+always shown).
 
 Searches never leave the browser. `make places` reads about 25 000 named places from the
 same OSM extract as the tiles into `web/public/places.json` (1.6 MB, 0.43 MB gzipped), which is

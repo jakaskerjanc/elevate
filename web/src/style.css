@@ -466,6 +466,22 @@ body,
 .potka-search-list b { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .potka-search-list b i { font-style: normal; font-weight: 400; color: var(--potka-muted); }
 .potka-search-list small { display: block; font-size: 11.5px; color: var(--potka-muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A and B buttons on the hovered result (always shown where there is no hover). */
+.potka-search-ends { display: none; flex: none; gap: 6px; margin-left: auto; }
+.potka-search-list li:hover .potka-search-ends { display: flex; }
+.potka-search-ends button {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.potka-search-ends button:hover { filter: brightness(1.12); transform: scale(1.1); }
+@media (hover: none) {
+  .potka-search-ends { display: flex; gap: 8px; }
+  .potka-search-ends button { width: 30px; height: 30px; font-size: 12px; }
+}
 .potka-search-status { margin: 0; padding: 10px 12px; border-top: 1px solid var(--potka-line); color: var(--potka-muted); font-size: 12px; }
 
 /* The picked place: a dot with a ring that pulses a few times. */
