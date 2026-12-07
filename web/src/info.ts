@@ -7,7 +7,7 @@ import { icon } from "./route/icons.ts";
 // Colours as the style draws them (style/src/palette.ts).
 const T = { t1: "#FFAA00", t2: "#3052FF", t3: "#FF0000", t4: "#000000" };
 const NETWORK = { lwn: "#F0FF00", rwn: "#00FF50", nwn: "#FF4080", iwn: "#2060FF" };
-const ROUTE = "#B000D6";
+const ROUTE = "#0000FF";
 
 const W = 48;
 const H = 14;
@@ -29,7 +29,7 @@ const route = (color: string, dots: boolean) =>
   svg(
     dots
       ? line("#FFFFFF", 7, 'stroke-dasharray="0.1 8" stroke-linecap="round"') + line(color, 4.5, 'stroke-dasharray="0.1 8" stroke-linecap="round"')
-      : line("#FFFFFF", 7, 'stroke-dasharray="11 8"') + line(color, 4.5, 'stroke-dasharray="11 8"'),
+      : line("#FFFFFF", 7, 'stroke-linecap="round"') + line(color, 4.5, 'stroke-linecap="round"'),
   );
 const marker = (text: string, cls: string) => `<span class="potka-badge ${cls}">${text}</span>`;
 

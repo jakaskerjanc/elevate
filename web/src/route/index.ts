@@ -170,7 +170,7 @@ class ImportedTrack extends EventTarget {
       type: "line",
       source: "potka-import",
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": "#1E4FD8", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 16, 5], "line-opacity": 0.75 },
+      paint: { "line-color": "#B000D6", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 16, 5], "line-opacity": 0.75 },
     }, before);
   }
 

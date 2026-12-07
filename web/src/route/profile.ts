@@ -6,7 +6,7 @@
 import { formatDistance } from "./stats.ts";
 import { WAY_KINDS, type WayKind } from "./waytype.ts";
 
-const DEFAULT_COLOR = "#B000D6";
+const DEFAULT_COLOR = "#0000FF";
 
 const NS = "http://www.w3.org/2000/svg";
 const PAD = { left: 38, right: 8, top: 8, bottom: 20 };

@@ -58,8 +58,9 @@ what the trail turns out to be.
 - Name: **potka**, always lowercase.
 - The map style is a derivative of Elevate 5.7 by Tobias Kühn and is licensed CC BY-NC-SA
   4.0: the product is non-commercial.
-- The planned route is purple (`#b000d6`) and nothing else in the UI is purple; the UI chrome
-  stays neutral so the map's colours carry the meaning.
+- The planned route is a solid pure blue line (`#0000ff`) with a white edge; an imported GPX
+  track is purple (`#b000d6`). The UI chrome stays neutral so the
+  map's colours carry the meaning.
 
 ## Evidence on Hand
 

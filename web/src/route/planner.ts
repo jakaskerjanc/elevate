@@ -53,8 +53,8 @@ interface LegState {
 const SOURCE = "potka-route";
 /** The guide line from a lone waypoint to the pointer. */
 const GUIDE = "potka-guide";
-/** Purple: no trail, road or area on the map has this colour. */
-const ROUTE_COLOR = "#B000D6";
+/** Pure blue, a solid line with a white edge. */
+const ROUTE_COLOR = "#0000FF";
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 export class Planner extends EventTarget {
@@ -261,7 +261,7 @@ export class Planner extends EventTarget {
   }
 
   /**
-   * With exactly one waypoint (a start or a lone finish): a line from it to the mouse pointer, dashed like a routed leg (or
+   * With exactly one waypoint (a start or a lone finish): a line from it to the mouse pointer, drawn like a routed leg (or
    * dotted like a straight one while Shift is down, as Shift+click would add), and the
    * straight-line distance next to the pointer. Hidden while a popup or menu is open, while the
    * point is dragged, and when the pointer is on the point itself.
@@ -506,31 +506,29 @@ export class Planner extends EventTarget {
  */
 function addLineLayers(map: maplibregl.Map, source: string, before: string | undefined): void {
   const kind = (...k: string[]) => ["in", ["get", "kind"], ["literal", k]] as maplibregl.FilterSpecification;
-  // Dashed, so the colour of the trail underneath (T1 orange, T2 blue, ...) shows through the
-  // gaps. Each dash and dot has a thin white edge: a wider white line with the same pattern
-  // underneath. Dash lengths are in line widths, so both lines have fixed widths and the white
-  // pattern is scaled by their ratio to stay aligned. Routed legs are dashes; straight legs,
-  // failed (red) and pending (grey) ones are dots.
+  // Routed legs are a solid line; straight legs, failed (red) and pending (grey) ones are dots.
+  // Each has a thin white edge: a wider white line underneath, for dots with the same pattern.
+  // Dash lengths are in line widths, so both lines have fixed widths and the white pattern is
+  // scaled by their ratio to stay aligned.
   const W = 5;
   const EDGE = 8;
   const fit = (pattern: number[]) => pattern.map((v) => (v * W) / EDGE);
-  const DASH = [2.2, 1.6];
   const DOT = [0.01, 2];
   map.addLayer({
     id: `${source}-edge`,
     type: "line",
     source,
     filter: kind("routed"),
-    layout: { "line-join": "round", "line-cap": "butt" },
-    paint: { "line-color": "#FFFFFF", "line-width": EDGE, "line-dasharray": fit(DASH) },
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": "#FFFFFF", "line-width": EDGE, "line-opacity": 0.85 },
   }, before);
   map.addLayer({
     id: source,
     type: "line",
     source,
     filter: kind("routed"),
-    layout: { "line-join": "round", "line-cap": "butt" },
-    paint: { "line-color": ROUTE_COLOR, "line-width": W, "line-dasharray": DASH },
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": ROUTE_COLOR, "line-width": W },
   }, before);
   map.addLayer({
     id: `${source}-dashed-edge`,

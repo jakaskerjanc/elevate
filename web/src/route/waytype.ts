@@ -18,7 +18,7 @@ export const WAY_KINDS: Record<WayKind, { label: string; color: string; dots?: b
   track: { label: "Track", color: "#925D3A" },
   road: { label: "Minor road", color: "#A0A4AA" },
   major: { label: "Main road", color: "#555B63" },
-  straight: { label: "Off-trail", color: "#B000D6" },
+  straight: { label: "Off-trail", color: "#0000FF" },
   // Drawn straight because routing failed (the map draws these legs red too).
   failed: { label: "Not routed", color: "#D32F2F" },
 };
