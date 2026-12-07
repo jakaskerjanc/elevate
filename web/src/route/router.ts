@@ -87,6 +87,41 @@ function describeError(e: unknown): string {
   return e.message;
 }
 
+/**
+ * The panel's warning for legs that fell back to a straight line: how many, why, and what to do.
+ * `failed` holds the legs' error messages (from withFallback); `sac` is the difficulty limit.
+ */
+export function routingWarning(failed: string[], sac: number): { title: string; detail: string } {
+  const title = `${failed.length} ${failed.length === 1 ? "section" : "sections"} not routed`;
+  const retry = "They are drawn as straight lines and routed again on your next change.";
+  // BRouter's answers when no way joins the points (often only harder trails would).
+  const noWay = failed.find((f) => /island|not mapped/i.test(f));
+  if (noWay) {
+    return {
+      title,
+      detail: sac < 6
+        ? `BRouter found no way on trails up to T${sac}. Allow harder trails, or move the point onto a path.`
+        : "BRouter found no way there. Move the point onto a path.",
+    };
+  }
+  // BRouter stops a search that runs too long, typically a long detour around harder trails.
+  if (failed.some((f) => /watchdog/i.test(f))) {
+    return {
+      title,
+      detail: sac < 6
+        ? `BRouter gave up looking for a way on trails up to T${sac}. Add a point in between, or allow harder trails.`
+        : "BRouter gave up looking for a way. Add a point in between.",
+    };
+  }
+  if (failed.includes("BRouter could not be reached")) {
+    return { title, detail: `The routing server (BRouter) could not be reached: you may be offline, or it is down. ${retry}` };
+  }
+  if (failed.some((f) => f.startsWith("BRouter did not answer"))) {
+    return { title, detail: `The routing server (BRouter) did not answer in time; it may be busy. ${retry}` };
+  }
+  return { title, detail: `${failed[0].replace(/\.?$/, ".")} ${retry}` };
+}
+
 /** Runs at most `n` routing requests at a time; the rest wait in order. */
 export function limitConcurrency(router: Router, n: number): Router {
   let active = 0;

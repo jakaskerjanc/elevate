@@ -193,6 +193,8 @@ body,
   font-size: 12px;
 }
 .potka-alert .potka-icon { margin-top: 1px; }
+.potka-alert p { margin: 0; }
+.potka-alert b { font-weight: 600; }
 
 .potka-import {
   display: flex;

@@ -10,7 +10,7 @@ import { icon, type IconName } from "./icons.ts";
 import { emptyPlan, planFromParams, planFromPoints, planToParams, type Plan } from "./plan.ts";
 import { Planner, type RouteSummary } from "./planner.ts";
 import { ProfileChart } from "./profile.ts";
-import { brouterRouter, BROUTER_URL, limitConcurrency, withFallback } from "./router.ts";
+import { brouterRouter, BROUTER_URL, limitConcurrency, routingWarning, withFallback } from "./router.ts";
 import { ascentDescent, formatDistance, formatDuration, hikingTime, slopeDistances } from "./stats.ts";
 import { WAY_KINDS, type WayKind } from "./waytype.ts";
 
@@ -202,12 +202,12 @@ const GRADES = [
 ];
 
 const STATS: { key: string; label: string; icon: IconName; value: (s: RouteSummary) => string }[] = [
-  { key: "distance", label: "Total distance", icon: "distance", value: (s) => formatDistance(s.distance) },
-  { key: "time", label: "Total time", icon: "time", value: (s) => formatDuration(s.time) },
+  { key: "distance", label: "Distance", icon: "distance", value: (s) => formatDistance(s.distance) },
+  { key: "time", label: "Walking time", icon: "time", value: (s) => formatDuration(s.time) },
   { key: "gain", label: "Elevation gain", icon: "gain", value: (s) => `${Math.round(s.ascent)} m` },
   { key: "loss", label: "Elevation loss", icon: "loss", value: (s) => `${Math.round(s.descent)} m` },
-  { key: "up", label: "Distance (uphill)", icon: "uphill", value: (s) => formatDistance(s.up) },
-  { key: "down", label: "Distance (downhill)", icon: "downhill", value: (s) => formatDistance(s.down) },
+  { key: "up", label: "Uphill distance", icon: "uphill", value: (s) => formatDistance(s.up) },
+  { key: "down", label: "Downhill distance", icon: "downhill", value: (s) => formatDistance(s.down) },
 ];
 
 const iconButton = (act: string, name: IconName, title: string) =>
@@ -230,7 +230,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
       </div>
     </header>
     <div class="potka-difficulty">
-      <div class="potka-field-head"><span>Difficulty</span><small data-grade-name></small></div>
+      <div class="potka-field-head"><span>Difficulty limit</span><small data-grade-name></small></div>
       <div class="potka-seg" role="group" aria-label="Hardest trail grade the route may use">${GRADES.map((g, i) => `
         <button data-sac="${i + 1}" style="--grade:${g.color}" title="Up to T${i + 1}, ${g.name}">T${i + 1}</button>`).join("")}
       </div>
@@ -242,7 +242,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     <div class="potka-busy" data-busy hidden><span class="potka-spinner"></span>Routing…</div>
     <section class="potka-chart" data-chart hidden></section>
     <div class="potka-legend" data-legend hidden></div>
-    <div class="potka-alert" data-warn hidden>${icon("warning", 16)}<span data-warn-text></span></div>
+    <div class="potka-alert" data-warn role="status" hidden>${icon("warning", 16)}<p><b data-warn-title></b> <span data-warn-detail></span></p></div>
     <div class="potka-import" data-import hidden>
       <i class="potka-import-swatch" aria-hidden="true"></i>
       <div><small>Imported track</small><b data-import-name></b></div>
@@ -262,7 +262,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     try {
       await imported.load(await f.text(), f.name);
     } catch (e) {
-      alert(`Could not read ${f.name}: ${e instanceof Error ? e.message : e}`);
+      alert(`Could not open ${f.name}: ${e instanceof Error ? e.message : e}.`);
     }
   });
   element.addEventListener("click", (e) => {
@@ -304,11 +304,11 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     const failed = planner.summary()?.failed ?? [];
     $("[data-warn]").hidden = !failed.length;
     if (failed.length) {
-      // BRouter answered but found no way: often a path harder than the grade limit.
-      // ("BRouter 500: ..." or "BRouter: ...", not a timeout or an unreachable server.)
-      const noWay = failed.some((f) => /^BRouter( \d{3})?:/.test(f));
-      const hint = noWay && plan.sac < 6 ? " Harder trails may need a higher difficulty limit." : "";
-      $("[data-warn-text]").textContent = `${failed.length} section${failed.length > 1 ? "s" : ""} not routed (straight line): ${failed[0]}.${hint}`;
+      const warning = routingWarning(failed, plan.sac);
+      $("[data-warn-title]").textContent = warning.title;
+      $("[data-warn-detail]").textContent = warning.detail;
+      // BRouter's own words, for whoever needs them.
+      $("[data-warn]").title = failed[0];
     }
 
     $<HTMLButtonElement>("[data-act=undo]").disabled = !planner.history.canUndo;

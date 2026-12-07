@@ -92,7 +92,7 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
       setOpen(false);
       showStatus("Loading places…");
       ready().then(render, (e: unknown) => {
-        showStatus(`Place search is not available (${e instanceof Error ? e.message : e}).`);
+        showStatus(`Could not load the list of places (${e instanceof Error ? e.message : e}). Type again to retry.`);
         loading = undefined; // try again on the next keystroke
         el.classList.add("potka-search-open");
       });
@@ -101,7 +101,7 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
     }
     results = index.search(q, LIMIT);
     list.replaceChildren(...results.map((r, i) => row(r, i)));
-    showStatus(results.length ? undefined : `No place called “${q}”.`);
+    showStatus(results.length ? undefined : `No place in Slovenia matches “${q}”.`);
     setOpen(results.length > 0);
     setActive(results.length ? 0 : -1);
   };
@@ -112,11 +112,11 @@ export function setupPlaceSearch(map: maplibregl.Map, planner: Planner, indexUrl
     li.setAttribute("role", "option");
     li.innerHTML = `${icon(KINDS[r.place.kind].icon as IconName, 18)}<div><b></b><small></small></div>
       <span class="potka-search-ends">
-        <button class="potka-badge potka-badge-start" data-end="start" tabindex="-1" title="Start here">A</button>
-        <button class="potka-badge potka-badge-end" data-end="finish" tabindex="-1" title="Finish here">B</button>
+        <button class="potka-badge potka-badge-start" data-end="start" tabindex="-1" title="Start the route here">A</button>
+        <button class="potka-badge potka-badge-end" data-end="finish" tabindex="-1" title="End the route here">B</button>
       </span>`;
     for (const b of li.querySelectorAll<HTMLButtonElement>("[data-end]")) {
-      b.setAttribute("aria-label", `${b.title}: ${r.place.name}`);
+      b.setAttribute("aria-label", `${b.dataset.end === "start" ? "Start" : "End"} the route at ${r.place.name}`);
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         setEnd(i, b.dataset.end as "start" | "finish");

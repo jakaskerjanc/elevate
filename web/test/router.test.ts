@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brouterRouter, limitConcurrency, withFallback, type Router } from "../src/route/router.ts";
+import { brouterRouter, limitConcurrency, routingWarning, withFallback, type Router } from "../src/route/router.ts";
 
 const geojson = {
   type: "FeatureCollection",
@@ -70,5 +70,33 @@ describe("router params", () => {
       [13.8494, 46.3787], [13.8367, 46.3783], { profile: "hiking-mountain", params: { SAC_scale_limit: 4 } },
     );
     expect(seen[0]).toMatch(/&profile:SAC_scale_limit=4$/);
+  });
+});
+
+describe("routingWarning", () => {
+  it("suggests harder trails when BRouter finds no way under the limit", () => {
+    const w = routingWarning(["BRouter 500: target island detected for section 0"], 3);
+    expect(w.title).toBe("1 section not routed");
+    expect(w.detail).toBe("BRouter found no way on trails up to T3. Allow harder trails, or move the point onto a path.");
+  });
+
+  it("does not suggest harder trails at T6", () => {
+    expect(routingWarning(["BRouter 500: from-position not mapped in existing datafile"], 6).detail).not.toMatch(/harder/);
+  });
+
+  it("names an unreachable server and the retry", () => {
+    const w = routingWarning(["BRouter could not be reached", "BRouter could not be reached"], 4);
+    expect(w.title).toBe("2 sections not routed");
+    expect(w.detail).toMatch(/could not be reached.*routed again on your next change/);
+    expect(w.detail).not.toMatch(/harder/);
+  });
+
+  it("explains BRouter giving up on a long search", () => {
+    const w = routingWarning(["BRouter 400: operation killed by thread-priority-watchdog after 1 seconds"], 1);
+    expect(w.detail).toBe("BRouter gave up looking for a way on trails up to T1. Add a point in between, or allow harder trails.");
+  });
+
+  it("passes other errors through", () => {
+    expect(routingWarning(["BRouter 503: Service Unavailable"], 6).detail).toMatch(/^BRouter 503: Service Unavailable\. They are drawn/);
   });
 });
