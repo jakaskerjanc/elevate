@@ -47,7 +47,7 @@ const map = new maplibregl.Map({
   zoom: 8,
   // Named, so the route planner can keep its own parameters (r, p, d, s) in the same hash.
   hash: "map",
-  // No credits on the map (deliberate); the sources' attribution strings stay in style.json.
+  // Added below, bottom left: the FAB holds the bottom right corner on phones.
   attributionControl: false,
   // Shift+click adds a point reached in a straight line; MapLibre's Shift+drag box zoom would
   // swallow those clicks.
@@ -55,6 +55,24 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new InfoControl());
+// Credits: the sources' attribution strings from style.json, plus the routing engine, behind an
+// (i) button in the bottom left corner (added before the scale bar, so it sits below it).
+map.addControl(
+  new maplibregl.AttributionControl({
+    compact: true,
+    customAttribution: 'Routing: <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a>',
+  }),
+  "bottom-left",
+);
+// MapLibre opens the compact credits once the style loads; start them closed. This listener
+// runs after the control's own, which is registered first.
+const closeCredits = () => {
+  const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact");
+  if (!attrib) return;
+  attrib.classList.remove("maplibregl-compact-show");
+  map.off("styledata", closeCredits);
+};
+map.on("styledata", closeCredits);
 map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
 
 // The comparison and route check scripts (web/scripts/) drive the map through these handles.
