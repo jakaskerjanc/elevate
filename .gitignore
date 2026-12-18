@@ -12,4 +12,6 @@ web/public/sprites/
 
 # place search index (make places)
 web/public/places.json
+# temporary manual PZS snapshot for the local trail-closures demo (live data comes via proxy)
+web/public/demo/
 style/node_modules/

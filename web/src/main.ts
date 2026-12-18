@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { setupDem } from "./dem.ts";
 import { BaseMapControl, loadBaseMode, setBaseMode, setupOrtho } from "./basemap.ts";
+import { TrailClosures } from "./closures.ts";
 import { InfoControl } from "./info.ts";
 import { setupRoutePlanner } from "./route/index.ts";
 import type { Planner } from "./route/planner.ts";
@@ -86,12 +87,25 @@ declare global {
     elevateMap?: maplibregl.Map;
     elevateRoute?: Planner;
     elevateSearch?: PlaceSearch;
+    elevateClosures?: TrailClosures;
   }
 }
 window.elevateMap = map;
 map.once("load", () => {
   setBaseMode(map, loadBaseMode());
+  // Demo only for now: the PZS response is fetched at runtime from a manually captured copy.
+  // Replace this URL with the CORS proxy endpoint when the live backend is added.
+  const closures = new TrailClosures(maplibregl, {
+    url: new URL("demo/pzs-closed.json", document.baseURI).href,
+    demo: true,
+  });
+  map.addControl(closures);
+  window.elevateClosures = closures;
   const planner = setupRoutePlanner(map, dem, hadView);
+  planner.addOverlay(
+    () => closures.closePopup(),
+    (e) => closures.onMapClick(e),
+  );
   window.elevateRoute = planner;
   window.elevateSearch = setupPlaceSearch(map, planner, new URL("places.json", document.baseURI).href);
 });

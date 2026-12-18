@@ -68,7 +68,7 @@ export class Planner extends EventTarget {
   private dragUntil = 0;
   private popup?: maplibregl.Popup;
   private menu?: HTMLElement;
-  private overlays: (() => boolean)[] = [];
+  private overlays: { close: () => boolean; click?: (e: MapMouseEvent) => boolean }[] = [];
   /** The mouse pointer over the map (not touch), and whether Shift is down. */
   private pointer?: { point: [number, number]; shift: boolean };
   private dragging = false;
@@ -177,6 +177,16 @@ export class Planner extends EventTarget {
   private onClick(e: MapMouseEvent): void {
     if (Date.now() < this.dragUntil) return;
     if ((e.originalEvent.target as Element | null)?.closest?.(".elevate-wp, .elevate-menu, .maplibregl-popup")) return;
+    // An interactive overlay (trail closures) gets first claim on the click. Its popup replaces
+    // the others instead of a route point being added.
+    for (const overlay of this.overlays) {
+      if (!overlay.click?.(e)) continue;
+      this.popup?.remove();
+      this.popup = undefined;
+      this.closeMenu();
+      for (const other of this.overlays) if (other !== overlay) other.close();
+      return;
+    }
     // A click with a popup open only closes it.
     if (this.closeOverlays()) return;
     const p = e.point;
@@ -388,17 +398,18 @@ export class Planner extends EventTarget {
 
   // ------------------------------------------------------------------ waypoint popup, map menu
   /**
-   * Another overlay (the place search popup) that a map click or Escape closes before doing
-   * anything else. `close` returns whether it was open.
+   * Another overlay (the place search popup, trail closures) that a map click or Escape closes
+   * before doing anything else. `close` returns whether it was open. A `click` handler that
+   * returns true claims the map click and prevents a route point from being added.
    */
-  addOverlay(close: () => boolean): void {
-    this.overlays.push(close);
+  addOverlay(close: () => boolean, click?: (e: MapMouseEvent) => boolean): void {
+    this.overlays.push({ close, click });
   }
 
   /** Closes the waypoint popup, the map menu and other overlays; true if one was open. */
   closeOverlays(): boolean {
     let open = !!this.popup || !!this.menu;
-    for (const close of this.overlays) open = close() || open;
+    for (const overlay of this.overlays) open = overlay.close() || open;
     this.popup?.remove();
     this.popup = undefined;
     this.closeMenu();
