@@ -369,8 +369,9 @@ describe("trail closures control and map overlay", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(card.querySelector("[data-show]")).toBeInstanceOf(HTMLInputElement);
     expect(card.querySelector<HTMLInputElement>("[data-show]")!.checked).toBe(true);
-    expect(card.textContent).toContain("1 closed");
-    expect(card.textContent).toContain("1 warning");
+    expect(card.querySelector('[data-count="closed"]')!.textContent).toBe("1");
+    expect(card.querySelector('[data-count="warning"]')!.textContent).toBe("1");
+    expect(card.querySelector<HTMLElement>(".elevate-closures-status")!.hidden).toBe(true);
     expect(card.querySelector("[data-checked], [data-refresh]")).toBeNull();
     expect(card.textContent).not.toMatch(/demo/i);
     expect(card.querySelector<HTMLAnchorElement>("a")!.href).toBe(PZS_STATUS_URL);
@@ -393,6 +394,7 @@ describe("trail closures control and map overlay", () => {
 
     expect(show.checked).toBe(false);
     expect(loadClosuresEnabled()).toBe(false);
+    expect(card.dataset.enabled).toBe("false");
     for (const id of CLOSURES_LAYER_IDS) {
       expect(map.getLayer(id)?.layout?.visibility).toBe("none");
     }

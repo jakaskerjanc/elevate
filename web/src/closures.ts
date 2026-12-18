@@ -412,22 +412,23 @@ export class TrailClosures implements maplibregl.IControl {
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", "PZS trail closures");
     card.innerHTML = `
-      <div class="elevate-closures-head">
+      <label class="elevate-closures-head">
         <b>PZS trail closures</b>
-      </div>
-      <label class="elevate-switch">
-        <input type="checkbox" data-show><span></span>Show on map
+        <span class="elevate-switch">
+          <input type="checkbox" data-show aria-label="Show trail closures on the map"><span></span>
+        </span>
       </label>
-      <div class="elevate-closures-legend">
-        <span><i class="closed" aria-hidden="true"></i>Closed</span>
-        <span><i class="warning" aria-hidden="true"></i>Warning</span>
-      </div>
+      <ul class="elevate-closures-legend">
+        <li><i class="closed" aria-hidden="true"></i>Closed<b data-count="closed"></b></li>
+        <li><i class="warning" aria-hidden="true"></i>Warning<b data-count="warning"></b></li>
+      </ul>
       <div class="elevate-closures-status" role="status" aria-live="polite">
         <span class="elevate-spinner" aria-hidden="true"></span><span data-status></span>
       </div>
       <p class="elevate-closures-source">Source: <a href="${PZS_STATUS_URL}" target="_blank" rel="noopener">PZS trail status</a></p>`;
     const show = card.querySelector<HTMLInputElement>("[data-show]")!;
     show.checked = this.enabled;
+    card.dataset.enabled = String(this.enabled);
     show.addEventListener("change", () => this.setEnabled(show.checked));
     for (const ev of ["mousedown", "dblclick", "wheel", "contextmenu"]) card.addEventListener(ev, (e) => e.stopPropagation());
     this.card = card;
@@ -483,32 +484,37 @@ export class TrailClosures implements maplibregl.IControl {
 
   private renderStatus(): void {
     if (!this.card) return;
+    const row = this.card.querySelector<HTMLElement>(".elevate-closures-status");
     const status = this.card.querySelector<HTMLElement>("[data-status]");
     const spinner = this.card.querySelector<HTMLElement>(".elevate-spinner");
-    if (spinner) spinner.hidden = !this.loading;
-    if (!status) return;
+    if (!row || !status || !spinner) return;
+    spinner.hidden = !this.loading;
+    const counts = this.data.features.reduce(
+      (acc, feature) => {
+        acc[feature.properties.status]++;
+        return acc;
+      },
+      { closed: 0, warning: 0 } as Record<ClosureStatus, number>,
+    );
+    for (const key of ["closed", "warning"] as const) {
+      const cell = this.card.querySelector<HTMLElement>(`[data-count="${key}"]`);
+      if (cell) cell.textContent = this.loaded ? String(counts[key]) : "";
+    }
+    let text = "";
     if (this.error) {
       status.dataset.state = "error";
-      status.textContent = this.loaded
+      text = this.loaded
         ? `Could not refresh — showing last data (${this.error})`
         : `Could not load closures — ${this.error}`;
     } else if (this.loading) {
       status.dataset.state = "loading";
-      status.textContent = this.loaded ? "Refreshing…" : "Loading PZS closures…";
+      text = this.loaded ? "Refreshing…" : "Loading PZS closures…";
     } else if (this.loaded) {
       status.dataset.state = "ready";
-      const counts = this.data.features.reduce(
-        (acc, feature) => {
-          acc[feature.properties.status]++;
-          return acc;
-        },
-        { closed: 0, warning: 0 } as Record<ClosureStatus, number>,
-      );
-      const parts: string[] = [];
-      if (counts.closed) parts.push(`${counts.closed} closed`);
-      if (counts.warning) parts.push(`${counts.warning} warning${counts.warning === 1 ? "" : "s"}`);
-      status.textContent = parts.length ? parts.join(" · ") : "No current closures or warnings.";
+      if (!counts.closed && !counts.warning) text = "No current closures or warnings.";
     }
+    status.textContent = text;
+    row.hidden = !text;
   }
 
   private applyVisibility(): void {
@@ -523,6 +529,7 @@ export class TrailClosures implements maplibregl.IControl {
     saveClosuresEnabled(enabled);
     const show = this.card?.querySelector<HTMLInputElement>("[data-show]");
     if (show) show.checked = enabled;
+    if (this.card) this.card.dataset.enabled = String(enabled);
     if (!enabled) this.closePopup();
     this.applyVisibility();
   }

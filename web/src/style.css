@@ -458,18 +458,28 @@ body,
 .elevate-closures {
   position: absolute;
   z-index: 5;
-  width: 258px;
-  padding: 10px 12px;
+  width: 236px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   box-sizing: border-box;
 }
-.elevate-closures-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.elevate-closures-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; user-select: none; }
 .elevate-closures-head b { font-size: var(--elevate-fs-md); font-weight: 650; }
-.elevate-closures-legend { display: flex; gap: 14px; color: var(--elevate-muted); font-size: var(--elevate-fs-xs); }
-.elevate-closures-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.elevate-closures-legend i { display: block; width: 22px; height: 4px; border-radius: 2px; }
+.elevate-closures-legend {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--elevate-fs-sm);
+  transition: opacity 0.15s;
+}
+.elevate-closures[data-enabled="false"] .elevate-closures-legend { opacity: 0.45; }
+.elevate-closures-legend li { display: flex; align-items: center; gap: 8px; }
+.elevate-closures-legend i { display: block; flex: none; width: 22px; height: 4px; border-radius: 2px; }
+.elevate-closures-legend b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .elevate-closures-legend i.closed { background: var(--elevate-closure-closed); }
 .elevate-closures-legend i.warning {
   background: repeating-linear-gradient(90deg, var(--elevate-closure-warning) 0 5px, transparent 5px 8px);
@@ -478,16 +488,14 @@ body,
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  min-height: 18px;
-  color: var(--elevate-text);
+  color: var(--elevate-muted);
   font-size: var(--elevate-fs-sm);
-  font-variant-numeric: tabular-nums;
 }
 .elevate-closures-status .elevate-spinner { margin-top: 2px; flex: none; }
 .elevate-closures-status [data-state="error"] { color: var(--elevate-danger); }
 .elevate-closures-source {
   margin: 0;
-  padding-top: 7px;
+  padding-top: 8px;
   border-top: 1px solid var(--elevate-line);
   color: var(--elevate-muted);
   font-size: var(--elevate-fs-xs);
@@ -538,7 +546,7 @@ body,
 .elevate-closure-link .elevate-icon { color: var(--elevate-muted); }
 .elevate-closure-link span { overflow-wrap: anywhere; }
 .elevate-closure-source {
-  padding-top: 7px;
+  padding-top: 8px;
   border-top: 1px solid var(--elevate-line);
   color: var(--elevate-muted);
   font-size: var(--elevate-fs-xs);
