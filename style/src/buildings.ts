@@ -9,6 +9,7 @@ export const buildings: Layer[] = [
     type: "fill",
     source: SOURCE,
     "source-layer": "building",
+    metadata: { "elevate:terrain-base": true },
     ...zooms(14),
     paint: { "fill-color": argb(c.building), "fill-antialias": false },
   },

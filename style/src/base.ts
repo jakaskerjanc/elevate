@@ -39,10 +39,13 @@ function patternChoices(h: number): unknown[] {
   ];
 }
 
+const TERRAIN_BASE = { "elevate:terrain-base": true };
+
 const fill = (id: string, src: typeof LANDCOVER | typeof LANDUSE | typeof PISTE, filter: Expr, color: string, z: ReturnType<typeof zooms> = {}): Layer => ({
   id,
   type: "fill",
   ...src,
+  metadata: TERRAIN_BASE,
   ...z,
   filter,
   paint: { "fill-color": argb(color), "fill-antialias": false },
@@ -52,6 +55,7 @@ const pattern = (id: string, src: typeof LANDCOVER | typeof LANDUSE | { source: 
   id,
   type: "fill",
   ...src,
+  metadata: TERRAIN_BASE,
   ...z,
   filter,
   paint: { "fill-pattern": patternBySize(file, sizes) as never },
@@ -61,6 +65,7 @@ const outline = (id: string, src: typeof LANDCOVER | typeof LANDUSE, filter: Exp
   id,
   type: "line",
   ...src,
+  metadata: TERRAIN_BASE,
   ...z,
   filter,
   layout: { "line-join": "round" },
@@ -73,6 +78,7 @@ const line = (id: string, src: typeof PISTE, filter: Expr, paint: ReturnType<typ
   id,
   type: "line",
   ...src,
+  metadata: TERRAIN_BASE,
   ...z,
   filter,
   layout: { "line-join": "round", "line-cap": cap },
@@ -140,6 +146,7 @@ export const base: Layer[] = [
     id: "landcover-glacier-outline",
     type: "line",
     ...LANDCOVER,
+    metadata: TERRAIN_BASE,
     filter: classIn("ice"),
     paint: mfLine(c.glacierLine, { 0: 0.8, 14: 0.5, 17: 0.3 }),
   },

@@ -35,6 +35,7 @@ export const water: Layer[] = [
     type: "fill",
     source: SOURCE,
     "source-layer": "water",
+    metadata: { "elevate:terrain-base": true },
     paint: {
       "fill-color": ["step", ["zoom"], argb(c.water), 13, argb(c.waterHigh)],
       "fill-antialias": false,
@@ -45,6 +46,7 @@ export const water: Layer[] = [
     type: "fill",
     source: SOURCE,
     "source-layer": "water",
+    metadata: { "elevate:terrain-base": true },
     ...zooms(13),
     filter: intermittent,
     paint: { "fill-pattern": img("p_intermittent", 16) },
