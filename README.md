@@ -102,12 +102,18 @@ The style is generated from `style/src/*.ts`; don't edit `web/public/style.json`
 |---|---|
 | `palette.ts` | all colours and fonts |
 | `base.ts` | landcover, landuse |
+| `basemap.ts` | orthophoto base source and layer (GURS DOF025) |
 | `water.ts` | lakes, rivers, streams |
 | `transport.ts` | roads, tracks, paths, railways, aerialways |
 | `contours.ts`, `terrain.ts` | contours, cliffs, ridges |
 | `hillshade.ts` | hillshading (not part of Elevate) |
 | `buildings.ts`, `boundaries.ts` | buildings, borders |
 | `labels.ts` | places, peaks, POIs, road, water and park names |
+
+The base map button (top right) switches between the vector terrain map and the GURS DOF025
+orthophoto (aerial imagery, CC BY 4.0). Orthophoto tiles come from the public GURS WMS in the
+browser (`web/src/basemap.ts`), so the site stays static and needs no API key; the choice is
+saved in localStorage.
 
 Colours, patterns, icons and rules are ported from Elevate 5.7 by Tobias Kühn, so the style
 is licensed **CC BY-NC-SA 4.0** (see `style/LICENSE.md`). The Elevate SVGs are kept unchanged

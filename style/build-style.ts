@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
+import { ORTHO_SOURCE, ortho, orthoSource } from "./src/basemap.ts";
 import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
 import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
@@ -50,10 +51,11 @@ const style: StyleSpecification = {
         'Contours: <a href="https://mapterhorn.com">Mapterhorn</a>; ARSO (CC BY 4.0); Copernicus GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA',
     },
     [DEM]: demSource,
+    [ORTHO_SOURCE]: orthoSource,
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
+  layers: [...base, ...ortho, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
 };
 
 const ids = new Set<string>();

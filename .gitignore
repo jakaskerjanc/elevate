@@ -13,3 +13,7 @@ web/public/sprites/
 # place search index (make places)
 web/public/places.json
 style/node_modules/
+
+# closures proxy (worker/)
+worker/node_modules/
+worker/.wrangler/

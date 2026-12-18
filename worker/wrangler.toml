@@ -1,0 +1,10 @@
+# CORS proxy for the PZS (MaPZS) trail closures feed. The feed only allows https://poti.pzs.si,
+# so the browser cannot read it directly. Deployed by .github/workflows/worker.yml.
+name = "elevate-closures"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Comma-separated origins that may read the response (the site and the local Vite servers).
+ALLOWED_ORIGINS = "https://elevate.jakas.si,http://localhost:5173,http://localhost:4173"

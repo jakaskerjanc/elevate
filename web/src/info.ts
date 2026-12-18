@@ -2,6 +2,7 @@
 // planned route's line, and how routing, times and elevations work. Opened by an (i) button
 // under the zoom controls.
 import type * as maplibregl from "maplibre-gl";
+import { announceCardOpen, closeOnOtherCard } from "./cards.ts";
 import { icon } from "./route/icons.ts";
 
 // Colours as the style draws them (style/src/palette.ts).
@@ -106,6 +107,7 @@ const CONTENT = `
 export class InfoControl implements maplibregl.IControl {
   private container?: HTMLElement;
   private panel?: HTMLElement;
+  private stopCardListener?: () => void;
   private onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && this.isOpen()) this.toggle(false);
   };
@@ -134,6 +136,7 @@ export class InfoControl implements maplibregl.IControl {
     document.body.append(panel);
     this.panel = panel;
     document.addEventListener("keydown", this.onKey);
+    this.stopCardListener = closeOnOtherCard(this, () => this.toggle(false));
     return this.container;
   }
 
@@ -141,6 +144,7 @@ export class InfoControl implements maplibregl.IControl {
     this.container?.remove();
     this.panel?.remove();
     document.removeEventListener("keydown", this.onKey);
+    this.stopCardListener?.();
   }
 
   isOpen(): boolean {
@@ -149,6 +153,7 @@ export class InfoControl implements maplibregl.IControl {
 
   toggle(open = !this.isOpen()): void {
     if (!this.panel) return;
+    if (open && !this.isOpen()) announceCardOpen(this);
     this.panel.hidden = !open;
     this.container?.querySelector("button")?.setAttribute("aria-expanded", String(open));
   }
