@@ -15,3 +15,7 @@ web/public/places.json
 # temporary manual PZS snapshot for the local trail-closures demo (live data comes via proxy)
 web/public/demo/
 style/node_modules/
+
+# closures proxy (worker/)
+worker/node_modules/
+worker/.wrangler/

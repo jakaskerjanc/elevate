@@ -93,11 +93,12 @@ declare global {
 window.elevateMap = map;
 map.once("load", () => {
   setBaseMode(map, loadBaseMode());
-  // Demo only for now: the PZS response is fetched at runtime from a manually captured copy.
-  // Replace this URL with the CORS proxy endpoint when the live backend is added.
+  // Live PZS closures come through the CORS proxy in worker/ (VITE_CLOSURES_URL at build time).
+  // Without it, a manually captured copy in public/demo/ stands in for local work.
+  const closuresUrl: string | undefined = import.meta.env.VITE_CLOSURES_URL || undefined;
   const closures = new TrailClosures(maplibregl, {
-    url: new URL("demo/pzs-closed.json", document.baseURI).href,
-    demo: true,
+    url: closuresUrl ?? new URL("demo/pzs-closed.json", document.baseURI).href,
+    demo: !closuresUrl,
   });
   map.addControl(closures);
   window.elevateClosures = closures;

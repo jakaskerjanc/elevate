@@ -194,7 +194,7 @@ export function parsePzsClosures(payload: unknown): ClosureCollection {
   return { type: "FeatureCollection", features };
 }
 
-/** Fetches the runtime PZS response (the demo file now, the CORS proxy later). */
+/** Fetches the PZS response from the CORS proxy (or the local demo copy). */
 export async function fetchClosures(url: string, signal?: AbortSignal): Promise<ClosureCollection> {
   const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`PZS closures request failed (HTTP ${response.status})`);
@@ -294,7 +294,7 @@ function closurePopup(props: ClosureProperties): HTMLElement {
 }
 
 export interface TrailClosuresOptions {
-  /** Runtime JSON endpoint: `/demo/pzs-closed.json` for the demo, or the CORS proxy later. */
+  /** Runtime JSON endpoint: the CORS proxy, or `/demo/pzs-closed.json` for local work. */
   url: string;
   /** Marks the loaded response as a demo snapshot in the UI and its status line. */
   demo?: boolean;
