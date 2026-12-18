@@ -3,6 +3,7 @@
 // warning sections in dashed orange. The switch and its open/closed state follow BaseMapControl.
 import type * as maplibregl from "maplibre-gl";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
+import { announceCardOpen, closeOnOtherCard } from "./cards.ts";
 import { icon } from "./route/icons.ts";
 
 export const CLOSURES_STORAGE_KEY = "elevate:closures";
@@ -320,6 +321,7 @@ export class TrailClosures implements maplibregl.IControl {
   private onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && this.isOpen()) this.toggle(false);
   };
+  private stopCardListener?: () => void;
   private onOutside = (e: PointerEvent) => {
     if (this.isOpen() && !this.card!.contains(e.target as Node) && !this.container!.contains(e.target as Node)) this.toggle(false);
   };
@@ -441,6 +443,7 @@ export class TrailClosures implements maplibregl.IControl {
     this.card = card;
     document.body.append(card);
     document.addEventListener("keydown", this.onKey);
+    this.stopCardListener = closeOnOtherCard(this, () => this.toggle(false));
     document.addEventListener("pointerdown", this.onOutside);
 
     this.renderStatus();
@@ -458,6 +461,7 @@ export class TrailClosures implements maplibregl.IControl {
     this.container?.remove();
     this.card?.remove();
     document.removeEventListener("keydown", this.onKey);
+    this.stopCardListener?.();
     document.removeEventListener("pointerdown", this.onOutside);
     this.map = undefined;
   }
@@ -590,6 +594,7 @@ export class TrailClosures implements maplibregl.IControl {
       this.card.style.top = `${r.top}px`;
       this.card.style.right = `${window.innerWidth - r.left + 8}px`;
     }
+    if (open && !this.isOpen()) announceCardOpen(this);
     this.card.hidden = !open;
     this.button?.setAttribute("aria-expanded", String(open));
   }

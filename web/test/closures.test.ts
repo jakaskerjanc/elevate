@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as maplibregl from "maplibre-gl";
 import type { Feature, FeatureCollection, LineString, MultiLineString } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
+import { InfoControl } from "../src/info.ts";
 import {
   CLOSURES_LAYER_IDS,
   CLOSURES_SOURCE_ID,
@@ -357,8 +358,12 @@ describe("trail closures control and map overlay", () => {
     });
     expect(featureOf(map.sources.get(CLOSURES_SOURCE_ID)?.data).properties).toMatchObject({ status: "closed" });
 
+    const info = new InfoControl();
+    document.body.append(info.onAdd());
+    info.toggle(true);
     const button = el.querySelector<HTMLButtonElement>(".elevate-closures-btn")!;
     button.click();
+    expect(info.isOpen()).toBe(false);
     const card = document.querySelector<HTMLElement>(".elevate-closures")!;
     expect(card.hidden).toBe(false);
     expect(button.getAttribute("aria-expanded")).toBe("true");
