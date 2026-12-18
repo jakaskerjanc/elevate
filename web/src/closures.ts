@@ -226,10 +226,6 @@ export function saveClosuresEnabled(enabled: boolean): void {
   }
 }
 
-function formatCheckedAt(date: Date): string {
-  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${time}`;
-}
 
 function closurePopup(props: ClosureProperties): HTMLElement {
   const el = document.createElement("div");
@@ -313,7 +309,6 @@ export class TrailClosures implements maplibregl.IControl {
   private enabled: boolean;
   private data: ClosureCollection = emptyCollection();
   private loaded = false;
-  private loadedAt?: Date;
   private loading = false;
   private error?: string;
   private request?: AbortController;
@@ -430,15 +425,10 @@ export class TrailClosures implements maplibregl.IControl {
       <div class="elevate-closures-status" role="status" aria-live="polite">
         <span class="elevate-spinner" aria-hidden="true"></span><span data-status></span>
       </div>
-      <div class="elevate-closures-foot">
-        <span data-checked></span>
-        <button type="button" class="elevate-icon-btn" data-refresh title="Refresh closures" aria-label="Refresh closures">${icon("refresh", 16)}</button>
-      </div>
       <p class="elevate-closures-source">Source: <a href="${PZS_STATUS_URL}" target="_blank" rel="noopener">PZS trail status</a></p>`;
     const show = card.querySelector<HTMLInputElement>("[data-show]")!;
     show.checked = this.enabled;
     show.addEventListener("change", () => this.setEnabled(show.checked));
-    card.querySelector<HTMLButtonElement>("[data-refresh]")!.addEventListener("click", () => void this.refresh());
     for (const ev of ["mousedown", "dblclick", "wheel", "contextmenu"]) card.addEventListener(ev, (e) => e.stopPropagation());
     this.card = card;
     document.body.append(card);
@@ -480,7 +470,6 @@ export class TrailClosures implements maplibregl.IControl {
       if (controller.signal.aborted) return;
       this.data = data;
       this.loaded = true;
-      this.loadedAt = new Date();
       this.loading = false;
       this.error = undefined;
       (this.map.getSource(CLOSURES_SOURCE_ID) as maplibregl.GeoJSONSource | undefined)?.setData(data);
@@ -496,10 +485,7 @@ export class TrailClosures implements maplibregl.IControl {
     if (!this.card) return;
     const status = this.card.querySelector<HTMLElement>("[data-status]");
     const spinner = this.card.querySelector<HTMLElement>(".elevate-spinner");
-    const refresh = this.card.querySelector<HTMLButtonElement>("[data-refresh]");
-    const checked = this.card.querySelector<HTMLElement>("[data-checked]");
     if (spinner) spinner.hidden = !this.loading;
-    if (refresh) refresh.disabled = this.loading;
     if (!status) return;
     if (this.error) {
       status.dataset.state = "error";
@@ -522,11 +508,6 @@ export class TrailClosures implements maplibregl.IControl {
       if (counts.closed) parts.push(`${counts.closed} closed`);
       if (counts.warning) parts.push(`${counts.warning} warning${counts.warning === 1 ? "" : "s"}`);
       status.textContent = parts.length ? parts.join(" · ") : "No current closures or warnings.";
-    }
-    if (checked) {
-      checked.textContent = this.loadedAt
-        ? `Live data · checked ${formatCheckedAt(this.loadedAt)}`
-        : "";
     }
   }
 

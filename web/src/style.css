@@ -485,9 +485,6 @@ body,
 }
 .elevate-closures-status .elevate-spinner { margin-top: 2px; flex: none; }
 .elevate-closures-status [data-state="error"] { color: var(--elevate-danger); }
-.elevate-closures-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
-.elevate-closures-foot [data-checked] { color: var(--elevate-muted); font-size: var(--elevate-fs-xs); font-variant-numeric: tabular-nums; }
-.elevate-closures-foot .elevate-icon-btn { width: 26px; height: 26px; }
 .elevate-closures-source {
   margin: 0;
   padding-top: 7px;

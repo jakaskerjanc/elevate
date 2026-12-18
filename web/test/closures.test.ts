@@ -371,7 +371,7 @@ describe("trail closures control and map overlay", () => {
     expect(card.querySelector<HTMLInputElement>("[data-show]")!.checked).toBe(true);
     expect(card.textContent).toContain("1 closed");
     expect(card.textContent).toContain("1 warning");
-    expect(card.querySelector("[data-checked]")!.textContent).toMatch(/^Live data · checked /);
+    expect(card.querySelector("[data-checked], [data-refresh]")).toBeNull();
     expect(card.textContent).not.toMatch(/demo/i);
     expect(card.querySelector<HTMLAnchorElement>("a")!.href).toBe(PZS_STATUS_URL);
 
@@ -440,7 +440,6 @@ describe("trail closures control and map overlay", () => {
     await control.refresh();
     expect((map.sources.get(CLOSURES_SOURCE_ID)?.data as FeatureCollection).features).toHaveLength(2);
     expect(card.querySelector("[data-status]")!.textContent).toMatch(/Could not refresh.*network down/i);
-    expect(card.querySelector("[data-checked]")!.textContent).toContain("Live data");
     control.onRemove();
 
     vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("network down")));
