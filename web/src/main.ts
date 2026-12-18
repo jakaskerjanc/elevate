@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { setupDem } from "./dem.ts";
 import { BaseMapControl, loadBaseMode, setBaseMode, setupOrtho } from "./basemap.ts";
-import { TrailClosures } from "./closures.ts";
+import { CLOSURES_PROXY_URL, TrailClosures } from "./closures.ts";
 import { InfoControl } from "./info.ts";
 import { setupRoutePlanner } from "./route/index.ts";
 import type { Planner } from "./route/planner.ts";
@@ -93,12 +93,10 @@ declare global {
 window.elevateMap = map;
 map.once("load", () => {
   setBaseMode(map, loadBaseMode());
-  // Live PZS closures come through the CORS proxy in worker/ (VITE_CLOSURES_URL at build time).
-  // Without it, a manually captured copy in public/demo/ stands in for local work.
-  const closuresUrl: string | undefined = import.meta.env.VITE_CLOSURES_URL || undefined;
+  // Live PZS closures come through the CORS proxy in worker/. VITE_CLOSURES_URL overrides it,
+  // e.g. to try a local `wrangler dev` at http://localhost:8787/.
   const closures = new TrailClosures(maplibregl, {
-    url: closuresUrl ?? new URL("demo/pzs-closed.json", document.baseURI).href,
-    demo: !closuresUrl,
+    url: import.meta.env.VITE_CLOSURES_URL || CLOSURES_PROXY_URL,
   });
   map.addControl(closures);
   window.elevateClosures = closures;

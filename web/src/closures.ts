@@ -19,6 +19,8 @@ export const CLOSURES_LAYER_IDS = [
 ] as const;
 
 export const PZS_STATUS_URL = "https://stanje-poti.pzs.si/";
+/** The deployed closures CORS proxy (worker/). */
+export const CLOSURES_PROXY_URL = "https://elevate-closures.elevate-closures-proxy.workers.dev/";
 export const PZS_TRAIL_URL = "https://mapzs.pzs.si/path/";
 
 const CLOSED_COLOR = "#D32F2F";
@@ -194,7 +196,7 @@ export function parsePzsClosures(payload: unknown): ClosureCollection {
   return { type: "FeatureCollection", features };
 }
 
-/** Fetches the PZS response from the CORS proxy (or the local demo copy). */
+/** Fetches the PZS response from the CORS proxy. */
 export async function fetchClosures(url: string, signal?: AbortSignal): Promise<ClosureCollection> {
   const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`PZS closures request failed (HTTP ${response.status})`);
@@ -294,10 +296,8 @@ function closurePopup(props: ClosureProperties): HTMLElement {
 }
 
 export interface TrailClosuresOptions {
-  /** Runtime JSON endpoint: the CORS proxy, or `/demo/pzs-closed.json` for local work. */
+  /** Runtime JSON endpoint: the PZS closures CORS proxy (worker/). */
   url: string;
-  /** Marks the loaded response as a demo snapshot in the UI and its status line. */
-  demo?: boolean;
 }
 
 /** The PZS closures control (top right), its popover, and the map source/layers/popup it drives. */
@@ -417,7 +417,6 @@ export class TrailClosures implements maplibregl.IControl {
     card.innerHTML = `
       <div class="elevate-closures-head">
         <b>PZS trail closures</b>
-        <span class="elevate-closures-demo" data-demo>Demo</span>
       </div>
       <label class="elevate-switch">
         <input type="checkbox" data-show><span></span>Show on map
@@ -438,7 +437,6 @@ export class TrailClosures implements maplibregl.IControl {
     show.checked = this.enabled;
     show.addEventListener("change", () => this.setEnabled(show.checked));
     card.querySelector<HTMLButtonElement>("[data-refresh]")!.addEventListener("click", () => void this.refresh());
-    card.querySelector<HTMLElement>("[data-demo]")!.hidden = !this.options.demo;
     for (const ev of ["mousedown", "dblclick", "wheel", "contextmenu"]) card.addEventListener(ev, (e) => e.stopPropagation());
     this.card = card;
     document.body.append(card);
@@ -523,7 +521,7 @@ export class TrailClosures implements maplibregl.IControl {
     }
     if (checked) {
       checked.textContent = this.loadedAt
-        ? `${this.options.demo ? "Demo snapshot" : "Live data"} · checked ${formatCheckedAt(this.loadedAt)}`
+        ? `Live data · checked ${formatCheckedAt(this.loadedAt)}`
         : "";
     }
   }

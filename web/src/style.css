@@ -467,15 +467,6 @@ body,
 }
 .elevate-closures-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .elevate-closures-head b { font-size: var(--elevate-fs-md); font-weight: 650; }
-.elevate-closures-demo {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--elevate-warn-bg);
-  color: var(--elevate-warn);
-  font-size: var(--elevate-fs-xs);
-  font-weight: 650;
-}
 .elevate-closures-legend { display: flex; gap: 14px; color: var(--elevate-muted); font-size: var(--elevate-fs-xs); }
 .elevate-closures-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .elevate-closures-legend i { display: block; width: 22px; height: 4px; border-radius: 2px; }

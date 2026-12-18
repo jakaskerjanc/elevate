@@ -169,9 +169,9 @@ const fakeMaplibre = { Popup: FakePopup } as unknown as typeof maplibregl;
 const okJson = (body: unknown) =>
   ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
 
-function setup(options: { url?: string; demo?: boolean } = {}) {
+function setup(options: { url?: string } = {}) {
   const map = new TestMap();
-  const control = new TrailClosures(fakeMaplibre, { url: options.url ?? "/demo/pzs-closed.json", demo: options.demo ?? true });
+  const control = new TrailClosures(fakeMaplibre, { url: options.url ?? "https://closures.example/" });
   const el = control.onAdd(map as unknown as maplibregl.Map);
   document.body.append(el);
   return { map, control, el };
@@ -315,14 +315,14 @@ describe("fetching PZS closures", () => {
   it("fetches and parses the endpoint payload", async () => {
     const fetchMock = vi.fn().mockResolvedValue(okJson(pzsResponse));
     vi.stubGlobal("fetch", fetchMock);
-    const data = await fetchClosures("/demo/pzs-closed.json");
-    expect(fetchMock).toHaveBeenCalledWith("/demo/pzs-closed.json", expect.objectContaining({ headers: { Accept: "application/json" } }));
+    const data = await fetchClosures("https://closures.example/");
+    expect(fetchMock).toHaveBeenCalledWith("https://closures.example/", expect.objectContaining({ headers: { Accept: "application/json" } }));
     expect(data.features).toHaveLength(2);
   });
 
   it("reports HTTP failures", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
-    await expect(fetchClosures("/demo/pzs-closed.json")).rejects.toThrow(/503/);
+    await expect(fetchClosures("https://closures.example/")).rejects.toThrow(/503/);
   });
 });
 
@@ -366,7 +366,8 @@ describe("trail closures control and map overlay", () => {
     expect(card.querySelector<HTMLInputElement>("[data-show]")!.checked).toBe(true);
     expect(card.textContent).toContain("1 closed");
     expect(card.textContent).toContain("1 warning");
-    expect(card.textContent).toContain("Demo snapshot");
+    expect(card.querySelector("[data-checked]")!.textContent).toMatch(/^Live data · checked /);
+    expect(card.textContent).not.toMatch(/demo/i);
     expect(card.querySelector<HTMLAnchorElement>("a")!.href).toBe(PZS_STATUS_URL);
 
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
@@ -434,7 +435,7 @@ describe("trail closures control and map overlay", () => {
     await control.refresh();
     expect((map.sources.get(CLOSURES_SOURCE_ID)?.data as FeatureCollection).features).toHaveLength(2);
     expect(card.querySelector("[data-status]")!.textContent).toMatch(/Could not refresh.*network down/i);
-    expect(card.querySelector("[data-checked]")!.textContent).toContain("Demo snapshot");
+    expect(card.querySelector("[data-checked]")!.textContent).toContain("Live data");
     control.onRemove();
 
     vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("network down")));

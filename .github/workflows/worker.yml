@@ -1,6 +1,6 @@
 # Tests the PZS closures CORS proxy (worker/) and deploys it to Cloudflare Workers on main.
 # Needs the repository secrets CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers") and
-# CLOUDFLARE_ACCOUNT_ID. The site reads the deployed URL from the repository variable CLOSURES_URL.
+# CLOUDFLARE_ACCOUNT_ID. The site's URL for it is CLOSURES_PROXY_URL in web/src/closures.ts.
 name: Closures proxy
 
 on:

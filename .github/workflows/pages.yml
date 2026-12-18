@@ -46,9 +46,6 @@ jobs:
           test -f web/public/places.json || echo "::warning::web-assets.tar.gz has no places.json: run make release"
       - name: Build
         working-directory: web
-        env:
-          # The closures proxy URL (worker/), set as a repository variable once it is deployed.
-          VITE_CLOSURES_URL: ${{ vars.CLOSURES_URL }}
         run: |
           npm ci
           npm run build
