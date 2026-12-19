@@ -22,7 +22,11 @@ Run one judge per PZS view (`pzs-triglav`, `pzs-stol`, `pzs-storzic`, `pzs-ksa`,
 
 ## Trails and roads
 
-(added in Task 9)
+8. Marked trails red?
+9. Difficult trails dashed and very difficult dotted, like the reference?
+10. Unmarked paths black dashed?
+11. Road hierarchy readable (main roads stand out)?
+12. Trails stay readable over rock and forest?
 
 ## Labels and names
 
@@ -31,3 +35,4 @@ Run one judge per PZS view (`pzs-triglav`, `pzs-stol`, `pzs-storzic`, `pzs-ksa`,
 ## Judge log
 
 - Terrain, 2026-12-19, haiku on z13 of the five sheets. Its answers were noisy (the 1200 px images are shrunk, so it misjudged light direction and texture) but pointed at real gaps, fixed before the user's verdict: contours too pale and thin, scree dots too faint, ground in unmapped lowland too white. Block ΔE after the fixes: Stol E 12.7, Storžič 11.0, Triglav E 12.7, KSA W 19.3 (older edition, different colours), Notranjska 11.4.
+- Trails and roads, 2026-12-19, haiku on 700×450 z14 crops (full resolution, unlike the terrain round). Mostly PASS: marked trails red and readable over rock and forest, unmarked paths black dashed. FAILs: no dotted (T5/T6) trail in the crops (OSM has very few; the dashed grade 3–4 style is there), roads not visible in some crops, Notranjska's trails thin. Fixed after the round: tracks were pale dashes and invisible, now thin white lines with a grey casing like the sheets' forest roads; marked trails widened. Block ΔE after: Stol E 13.1, Storžič 11.4, Triglav E 13.0, KSA W 18.7, Notranjska 11.2 (terrain stage: 12.7, 11.0, 12.7, 19.3, 11.4).

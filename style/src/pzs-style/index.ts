@@ -3,6 +3,7 @@
 // starts hidden; the app's base map switch (web/src/basemap.ts) shows it instead of the Elevate
 // set. Layer ids start with PZS_PREFIX. The artwork (patterns, symbols) is our own, in style/pzs-res/.
 import type { Layer } from "../util.ts";
+import { pzsRoads } from "./roads.ts";
 import { pzsTerrain } from "./terrain.ts";
 
 export const STYLE_KEY = "elevate:style";
@@ -14,5 +15,5 @@ function pzs(layer: Layer): Layer {
 }
 
 export function pzsStyleLayers(): Layer[] {
-  return [...pzsTerrain()].map(pzs);
+  return [...pzsTerrain(), ...pzsRoads()].map(pzs);
 }

@@ -29,6 +29,18 @@ export const pzsColors = {
   contourIndex: "#a07a55",
   contourLabel: "#8a5a2e",
   cliff: "#4a4f55",
+  // trails and roads
+  marked: "#e2231a",
+  markedCasing: "#8a1410",
+  unmarked: "#262626",
+  roadCasing: "#8c8c84",
+  road: "#ffffff",
+  roadMain: "#ffd93d",
+  roadMainCasing: "#a08a2a",
+  track: "#8fa3c4",
+  rail: "#303030",
+  lift: "#303030",
+  ferrata: "#b01a14",
 } as const;
 
 export const pzsFonts = {
@@ -39,6 +51,14 @@ export const pzsFonts = {
 
 /** Line widths (px) by zoom, as [zoom, width] stops. */
 export const pzsWidths = {
+  /** [zoom, casing width, core width] of a marked trail */
+  marked: [[11, 1.9, 1.1], [13, 2.8, 1.8], [15, 3.9, 2.6]] as [number, number, number][],
+  unmarked: [[13, 0.6], [15, 1.0]] as [number, number][],
+  /** [zoom, casing width, core width] of a track */
+  track: [[12, 1.4, 0.7], [14, 2.0, 1.2], [15, 2.8, 1.8]] as [number, number, number][],
+  /** [zoom, casing width, core width] of a road */
+  road: [[10, 1.0, 0.5], [13, 2.4, 1.6], [15, 4.2, 3.0]] as [number, number, number][],
+  rail: [[10, 0.8], [15, 1.6]] as [number, number][],
   contour: [[11, 0.3], [14, 0.6]] as [number, number][],
   contourIndex: [[10, 0.5], [14, 0.9]] as [number, number][],
   /** [zoom, river width, stream width] */
