@@ -103,11 +103,12 @@ $(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/eleva
 # ---- GitHub Pages data: the tiles, generated style assets and place index go on a GitHub Release, which
 # .github/workflows/pages.yml downloads at build time (needs the gh CLI, logged in).
 RELEASE_TAG ?= site-data
-release: assets $(PLACES) $(MAP) $(DEM)
+# The PZS archive goes along when data/pzs/ has sources; a release without it hides the option.
+release: assets $(PLACES) $(MAP) $(DEM) $(if $(PZS_SRC),$(PZS))
 	mkdir -p data/release
 	tar -czf data/release/web-assets.tar.gz -C $(PUBLIC) style.json glyphs sprites places.json
 	gh release view $(RELEASE_TAG) >/dev/null 2>&1 || gh release create $(RELEASE_TAG) --title "Site data" --notes "Tiles and generated style assets for the GitHub Pages build (make release)."
-	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(DEM) data/release/web-assets.tar.gz
+	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(DEM) $(if $(PZS_SRC),$(PZS)) data/release/web-assets.tar.gz
 
 # ---- app
 install: web-install style-install

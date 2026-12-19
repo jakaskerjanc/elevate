@@ -16,6 +16,7 @@ make install    # npm ci in web/ and style/
 make tiles      # data/out/map.pmtiles from the Slovenia OSM extract
 make dem        # data/out/dem.pmtiles for hillshading, contours and elevations (~140 MB)
 make places     # web/public/places.json, the place search index (~1 min)
+make pzs        # optional: data/out/pzs.pmtiles from the OruxMaps files in data/pzs/ (see PZS map)
 make dev        # glyphs, sprites, style.json, then http://localhost:5173
 ```
 
@@ -79,6 +80,30 @@ The (i) button opens a legend and a short explanation of the planner.
 
 Code is in `web/src/route/`; the place search is in `web/src/search/`.
 
+## PZS map
+
+The base map button also offers the **PZS map**: the hiking map of Planinska zveza Slovenije
+(*Karta Planinske zveze Slovenije*). It is drawn above our contours, water and buildings and below
+the trails, labels and route, so the PZS tiles cover our terrain drawing where they have tiles, and
+the terrain map shows through everywhere else. The option is hidden on a site built without the
+archive.
+
+The tiles are **not ours and not covered by this project's licence**: they are PZS's map, taken
+from OruxMaps exports (`.sqlitedb`) and shown with PZS credited in the map's attribution.
+
+Adding a region:
+
+1. Put the OruxMaps `.sqlitedb` file in `data/pzs/` (any name; the folder is gitignored).
+2. `make pzs` merges every file there into `data/out/pzs.pmtiles` (plain Node and `pmtiles`;
+   `web/scripts/pzs-mbtiles.ts`). Where regions overlap, the file that sorts last wins.
+3. `make release` uploads the archive with the other tiles, and the Pages workflow picks it up.
+   A release without `pzs.pmtiles` only logs a warning.
+
+The exports hold 256 px PNG tiles for real zoom 11–15, so the map is overzoomed beyond zoom 15.
+The tiles are PNG as exported, about 40 MB per region on average (five regions: 206 MB). Together
+with the 208 MB map and 136 MB DEM, that leaves room for only a handful more regions under
+GitHub Pages' 1 GB limit; re-encoding the tiles as WebP is the next step before adding many.
+
 ## Deploying
 
 `.github/workflows/pages.yml` builds the site and deploys it to GitHub Pages on a push to
@@ -86,8 +111,8 @@ Code is in `web/src/route/`; the place search is in `web/src/search/`.
 named `site-data`:
 
 1. In Settings → Pages, set Source to "GitHub Actions".
-2. Run `make release` (needs `gh auth login`) to upload the two `.pmtiles` files and
-   `web-assets.tar.gz` (style assets and the place index). Repeat after rebuilding tiles or
+2. Run `make release` (needs `gh auth login`) to upload the `.pmtiles` files (map, DEM and, if
+   `data/pzs/` has files, the PZS map) and `web-assets.tar.gz` (style assets and the place index). Repeat after rebuilding tiles or
    changing the style.
 3. Run the workflow. The site must stay under the 1 GB Pages limit.
 
@@ -103,6 +128,7 @@ The style is generated from `style/src/*.ts`; don't edit `web/public/style.json`
 | `palette.ts` | all colours and fonts |
 | `base.ts` | landcover, landuse |
 | `basemap.ts` | orthophoto base source and layer (GURS DOF025) |
+| `pzs.ts` | PZS map raster source and layer |
 | `water.ts` | lakes, rivers, streams |
 | `transport.ts` | roads, tracks, paths, railways, aerialways |
 | `contours.ts`, `terrain.ts` | contours, cliffs, ridges |
@@ -110,8 +136,8 @@ The style is generated from `style/src/*.ts`; don't edit `web/public/style.json`
 | `buildings.ts`, `boundaries.ts` | buildings, borders |
 | `labels.ts` | places, peaks, POIs, road, water and park names |
 
-The base map button (top right) switches between the vector terrain map and the GURS DOF025
-orthophoto (aerial imagery, CC BY 4.0). Orthophoto tiles come from the public GURS WMS in the
+The base map button (top right) switches between the vector terrain map, the GURS DOF025
+orthophoto (aerial imagery, CC BY 4.0) and, where the site has it, the PZS map (below). Orthophoto tiles come from the public GURS WMS in the
 browser (`web/src/basemap.ts`), so the site stays static and needs no API key; the choice is
 saved in localStorage.
 

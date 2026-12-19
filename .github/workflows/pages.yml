@@ -1,4 +1,4 @@
-# Builds the web app and deploys it to GitHub Pages. The tiles (map, DEM), the
+# Builds the web app and deploys it to GitHub Pages. The tiles (map, DEM, PZS map), the
 # generated style assets (style.json, glyphs, sprites) and the place search index (places.json)
 # are too big for git or are built from the OSM extract or with Rust tools,
 # so `make release` uploads them to the GitHub Release named below and this workflow pulls them
@@ -40,6 +40,8 @@ jobs:
           # Only the archives the site reads (an older release also holds contours.pmtiles).
           gh release download "$RELEASE_TAG" --dir data/out --pattern map.pmtiles --pattern dem.pmtiles
           gh release download "$RELEASE_TAG" --dir data/release --pattern 'web-assets.tar.gz'
+          # The PZS map is optional: without it the site simply has no PZS map option.
+          gh release download "$RELEASE_TAG" --dir data/out --pattern pzs.pmtiles || echo "::warning::the release has no pzs.pmtiles: the PZS map option is left out (make pzs, make release)"
           tar -xzf data/release/web-assets.tar.gz -C web/public
           ls -la data/out web/public
           # A release made before place search has no index; the site then works without search.
