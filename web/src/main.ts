@@ -5,7 +5,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { setupDem } from "./dem.ts";
-import { BaseMapControl, loadBaseMode, setBaseMode, setupOrtho } from "./basemap.ts";
+import { BaseMapControl, dropPzs, hasPzsArchive, loadBaseMode, resolveBaseMode, setBaseMode, setupOrtho } from "./basemap.ts";
 import { CLOSURES_PROXY_URL, TrailClosures } from "./closures.ts";
 import { InfoControl } from "./info.ts";
 import { setupRoutePlanner } from "./route/index.ts";
@@ -38,6 +38,9 @@ function resolveRelativeUrls(style: StyleSpecification): StyleSpecification {
 }
 
 const style = resolveRelativeUrls(await (await fetch("style.json")).json());
+// The PZS map is optional: a site built from a release without pzs.pmtiles hides its option.
+const pzsAvailable = await hasPzsArchive(new URL("tiles/pzs.pmtiles", document.baseURI).href);
+if (!pzsAvailable) dropPzs(style);
 // Start on the vector terrain map, even if orthophoto was saved: a slow or unresponsive WMS must
 // not hold up the map's load event and the planner. The saved choice is applied just below.
 const dem = setupDem(maplibregl, style, new URL("tiles/dem.pmtiles", document.baseURI).href);
@@ -60,7 +63,7 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new InfoControl());
-map.addControl(new BaseMapControl());
+map.addControl(new BaseMapControl(resolveBaseMode(loadBaseMode(), pzsAvailable), pzsAvailable));
 // Credits: the sources' attribution strings from style.json, plus the routing engine, behind an
 // (i) button in the bottom left corner (added before the scale bar, so it sits below it).
 map.addControl(
@@ -92,7 +95,7 @@ declare global {
 }
 window.elevateMap = map;
 map.once("load", () => {
-  setBaseMode(map, loadBaseMode());
+  setBaseMode(map, resolveBaseMode(loadBaseMode(), pzsAvailable));
   // Live PZS closures come through the CORS proxy in worker/. VITE_CLOSURES_URL overrides it,
   // e.g. to try a local `wrangler dev` at http://localhost:8787/.
   const closures = new TrailClosures(maplibregl, {

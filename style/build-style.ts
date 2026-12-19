@@ -7,6 +7,7 @@ import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
 import { ORTHO_SOURCE, ortho, orthoSource } from "./src/basemap.ts";
+import { PZS_SOURCE, pzs, pzsSource } from "./src/pzs.ts";
 import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
 import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
@@ -52,10 +53,11 @@ const style: StyleSpecification = {
     },
     [DEM]: demSource,
     [ORTHO_SOURCE]: orthoSource,
+    [PZS_SOURCE]: pzsSource,
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...ortho, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
+  layers: [...base, ...ortho, ...pzs, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
 };
 
 const ids = new Set<string>();

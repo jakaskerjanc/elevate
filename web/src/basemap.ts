@@ -7,11 +7,15 @@ import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { announceCardOpen, closeOnOtherCard } from "./cards.ts";
 import { icon } from "./route/icons.ts";
 
-export type BaseMode = "terrain" | "ortho";
+export type BaseMode = "terrain" | "ortho" | "pzs";
 
 const STORAGE_KEY = "elevate:base-map";
 const ORTHO_LAYER_ID = "orthophoto";
+const PZS_LAYER_ID = "pzs-map";
+const PZS_SOURCE_ID = "pzs";
 const TERRAIN_BASE = "elevate:terrain-base";
+/** Metadata on a style layer that doubles the PZS map and is hidden while it shows. */
+export const PZS_HIDE = "elevate:pzs-hide";
 const ORTHO_PROTOCOL = "gurs-ortho";
 
 // GURS DOF025 WMS (EPSG:3857). Tile requests go through the "gurs-ortho" protocol below, which
@@ -86,23 +90,27 @@ export function setupOrtho(maplibre: typeof maplibregl): void {
 
 type Layer = Pick<LayerSpecification, "id" | "layout"> & { metadata?: unknown };
 
-const isTerrainBase = (layer: Layer): boolean =>
-  (layer.metadata as Record<string, unknown> | undefined)?.[TERRAIN_BASE] === true;
+const hasMeta = (layer: Layer, key: string): boolean => (layer.metadata as Record<string, unknown> | undefined)?.[key] === true;
+
+/**
+ * The visibility a base mode gives a layer, or undefined for a layer it does not manage:
+ * - the orthophoto shows only in ortho mode, the PZS map only in pzs mode;
+ * - opaque ground layers (terrain-base) hide in ortho mode and show otherwise, so the terrain
+ *   still fills the map outside the area the PZS map covers;
+ * - layers that double the PZS map (pzs-hide) hide in pzs mode. A layer that is both follows
+ *   terrain-base in the other modes.
+ */
+function modeVisibility(layer: Layer, mode: BaseMode): "visible" | "none" | undefined {
+  if (layer.id === ORTHO_LAYER_ID) return mode === "ortho" ? "visible" : "none";
+  if (layer.id === PZS_LAYER_ID) return mode === "pzs" ? "visible" : "none";
+  if (mode === "pzs" && hasMeta(layer, PZS_HIDE)) return "none";
+  if (hasMeta(layer, TERRAIN_BASE)) return mode === "ortho" ? "none" : "visible";
+  if (hasMeta(layer, PZS_HIDE)) return "visible";
+  return undefined;
+}
 
 function setVisibility(layer: Layer, visibility: "visible" | "none"): void {
   layer.layout = { ...layer.layout, visibility } as typeof layer.layout;
-}
-
-function updateLayer(layer: Layer, mode: BaseMode): boolean {
-  if (layer.id === ORTHO_LAYER_ID) {
-    setVisibility(layer, mode === "ortho" ? "visible" : "none");
-    return true;
-  }
-  if (isTerrainBase(layer)) {
-    setVisibility(layer, mode === "ortho" ? "none" : "visible");
-    return true;
-  }
-  return false;
 }
 
 /**
@@ -110,7 +118,10 @@ function updateLayer(layer: Layer, mode: BaseMode): boolean {
  * during load. Overlays keep their own visibility.
  */
 export function setBaseModeOnStyle(style: StyleSpecification, mode: BaseMode): StyleSpecification {
-  for (const layer of style.layers) updateLayer(layer as Layer, mode);
+  for (const layer of style.layers) {
+    const visibility = modeVisibility(layer as Layer, mode);
+    if (visibility) setVisibility(layer as Layer, visibility);
+  }
   return style;
 }
 
@@ -119,21 +130,44 @@ export function setBaseMode(map: maplibregl.Map, mode: BaseMode): void {
   const style = map.getStyle();
   if (!style) return;
   for (const layer of style.layers) {
-    const l = layer as Layer;
-    if (l.id === ORTHO_LAYER_ID) {
-      map.setLayoutProperty(l.id, "visibility", mode === "ortho" ? "visible" : "none");
-    } else if (isTerrainBase(l)) {
-      map.setLayoutProperty(l.id, "visibility", mode === "ortho" ? "none" : "visible");
-    }
+    const visibility = modeVisibility(layer as Layer, mode);
+    if (visibility) map.setLayoutProperty(layer.id, "visibility", visibility);
   }
 }
 
 export function loadBaseMode(): BaseMode {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "ortho" ? "ortho" : "terrain";
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved === "ortho" || saved === "pzs" ? saved : "terrain";
   } catch {
     return "terrain";
   }
+}
+
+/**
+ * Whether the PZS archive is on the site. Reads the first bytes and checks the PMTiles magic: a
+ * missing file can come back as 200 with an index page from a server with a SPA fallback.
+ */
+export async function hasPzsArchive(url: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const response = await fetcher(url, { headers: { Range: "bytes=0-6" } });
+    if (!response.ok) return false;
+    return new TextDecoder().decode((await response.arrayBuffer()).slice(0, 7)) === "PMTiles";
+  } catch {
+    return false;
+  }
+}
+
+/** Takes the PZS source and layer out of a style, for a site without the archive. */
+export function dropPzs(style: StyleSpecification): StyleSpecification {
+  delete style.sources[PZS_SOURCE_ID];
+  style.layers = style.layers.filter((layer) => layer.id !== PZS_LAYER_ID);
+  return style;
+}
+
+/** A saved PZS map choice only holds while the archive exists on the site. */
+export function resolveBaseMode(saved: BaseMode, pzsAvailable: boolean): BaseMode {
+  return saved === "pzs" && !pzsAvailable ? "terrain" : saved;
 }
 
 export function saveBaseMode(mode: BaseMode): void {
@@ -159,8 +193,11 @@ export class BaseMapControl implements maplibregl.IControl {
     if (this.isOpen() && !this.card!.contains(e.target as Node) && !this.container!.contains(e.target as Node)) this.toggle(false);
   };
 
-  constructor(initial: BaseMode = loadBaseMode()) {
-    this.mode = initial;
+  constructor(
+    initial: BaseMode = loadBaseMode(),
+    private readonly pzsAvailable = true,
+  ) {
+    this.mode = resolveBaseMode(initial, pzsAvailable);
   }
 
   onAdd(map: maplibregl.Map): HTMLElement {
@@ -192,12 +229,21 @@ export class BaseMapControl implements maplibregl.IControl {
         <input type="radio" name="elevate-base-map" value="ortho">
         <span class="elevate-basemap-swatch elevate-basemap-ortho" aria-hidden="true"></span>
         <span><b>Orthophoto</b><small>Aerial imagery (GURS)</small></span>
-      </label>`;
+      </label>
+      ${
+        this.pzsAvailable
+          ? `<label class="elevate-basemap-option">
+        <input type="radio" name="elevate-base-map" value="pzs">
+        <span class="elevate-basemap-swatch elevate-basemap-pzs" aria-hidden="true"></span>
+        <span><b>PZS map</b><small>Hiking map (PZS)</small></span>
+      </label>`
+          : ""
+      }`;
     for (const input of card.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
       input.checked = input.value === this.mode;
       input.addEventListener("change", () => {
         if (!input.checked) return;
-        this.mode = input.value === "ortho" ? "ortho" : "terrain";
+        this.mode = input.value === "ortho" || input.value === "pzs" ? input.value : "terrain";
         saveBaseMode(this.mode);
         if (this.map) setBaseMode(this.map, this.mode);
       });
