@@ -6,8 +6,8 @@ export const pzsColors = {
   // Open ground tint by elevation (m): white in the valleys, cooling to grey-blue on the heights.
   ground: "#f1f3e4",
   relief: [
-    [0, "#f7f7e4"],
-    [600, "#f7f7e4"],
+    [0, "#eff2d3"],
+    [600, "#f0f3d8"],
     [1100, "#eceee0"],
     [1600, "#e2e8dd"],
     [1900, "#dde5e5"],
@@ -25,8 +25,8 @@ export const pzsColors = {
   waterLine: "#5fb0e0",
   hillshadeShadow: "#2a4f7a",
   hillshadeHighlight: "#fff4d6",
-  contour: "#c9a583",
-  contourIndex: "#a98764",
+  contour: "#bf9772",
+  contourIndex: "#a07a55",
   contourLabel: "#8a5a2e",
   cliff: "#4a4f55",
 } as const;
@@ -39,8 +39,8 @@ export const pzsFonts = {
 
 /** Line widths (px) by zoom, as [zoom, width] stops. */
 export const pzsWidths = {
-  contour: [[11, 0.25], [14, 0.5]] as [number, number][],
-  contourIndex: [[10, 0.4], [14, 0.8]] as [number, number][],
+  contour: [[11, 0.3], [14, 0.6]] as [number, number][],
+  contourIndex: [[10, 0.5], [14, 0.9]] as [number, number][],
   /** [zoom, river width, stream width] */
   water: [[8, 0.8, 0.3], [10, 1.2, 0.6], [14, 2.4, 1.4]] as [number, number, number][],
 };

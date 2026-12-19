@@ -78,7 +78,7 @@ export function pzsTerrain(): Layer[] {
         "hillshade-shadow-color": c.hillshadeShadow,
         "hillshade-highlight-color": c.hillshadeHighlight,
         "hillshade-accent-color": c.hillshadeShadow,
-        "hillshade-exaggeration": zoomLinear([[6, 0.4], [11, 0.34], [15, 0.28]]),
+        "hillshade-exaggeration": zoomLinear([[6, 0.4], [11, 0.32], [15, 0.26]]),
       },
     },
     {
