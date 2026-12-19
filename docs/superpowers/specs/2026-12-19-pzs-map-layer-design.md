@@ -19,7 +19,7 @@ regions (more `.sqlitedb` exports) will be added later, so adding one must be ch
 ## Non-goals
 
 - No per-region UI, no overlay-with-opacity slider.
-- No WebP re-encoding yet (revisit when the site nears the size limit, see Constraints).
+- (Done later, 2026-12-19: tiles are re-encoded as lossy WebP quality 80 in `make pzs`, see `web/scripts/pzs-webp.ts`.)
 - No PZS legend.
 
 ## Constraints

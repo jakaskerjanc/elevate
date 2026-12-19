@@ -95,15 +95,17 @@ from OruxMaps exports (`.sqlitedb`) and shown with PZS credited in the map's att
 Adding a region:
 
 1. Put the OruxMaps `.sqlitedb` file in `data/pzs/` (any name; the folder is gitignored).
-2. `make pzs` merges every file there into `data/out/pzs.pmtiles` (plain Node and `pmtiles`;
-   `web/scripts/pzs-mbtiles.ts`). Where regions overlap, the file that sorts last wins.
+2. `make pzs` merges every file there into `data/out/pzs.pmtiles` (Node, `pmtiles` and ImageMagick;
+   `web/scripts/pzs-mbtiles.ts`, `pzs-webp.ts`). Where regions overlap, the file that sorts last wins.
 3. `make release` uploads the archive with the other tiles, and the Pages workflow picks it up.
    A release without `pzs.pmtiles` only logs a warning.
 
 The exports hold 256 px PNG tiles for real zoom 11–15, so the map is overzoomed beyond zoom 15.
-The tiles are PNG as exported, about 40 MB per region on average (five regions: 206 MB). Together
-with the 208 MB map and 136 MB DEM, that leaves room for only a handful more regions under
-GitHub Pages' 1 GB limit; re-encoding the tiles as WebP is the next step before adding many.
+`make pzs` re-encodes the tiles as WebP (lossy, quality 80, set with `PZS_WEBP_QUALITY=1..100`),
+which needs ImageMagick 7 (`magick`, built with WebP). On the five regions so far that took the
+tile data from 206 MB of PNG to 80 MB, 61 % smaller, with no visible change to trails and labels;
+lossless WebP would save only 8 %, since the PNGs are already palette images. That is about 16 MB
+a region, next to the 208 MB map and 136 MB DEM, under GitHub Pages' 1 GB limit.
 
 ## Deploying
 
