@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
+import { BORDER_SOURCE, borderMask, borderSource } from "./src/border.ts";
 import { ORTHO_SOURCE, ortho, orthoSource } from "./src/basemap.ts";
 import { PZS_PREFIX, STYLE_KEY, pzsStyleLayers } from "./src/pzs-style/index.ts";
 import { boundaries } from "./src/boundaries.ts";
@@ -29,6 +30,11 @@ if (!out || !spriteDir) {
 const reziDateFile = path.join(import.meta.dirname, "../data/rezi/DATE");
 if (!existsSync(reziDateFile)) throw new Error(`${reziDateFile} is missing: run make rezi (scripts/get-rezi.sh)`);
 const reziDate = readFileSync(reziDateFile, "utf8").trim();
+
+// The state border (web/scripts/build-border.ts) masks everything outside Slovenia, plus a margin,
+// under each base set's labels (a mask layer per set, so labels near the border stay whole).
+const borderFile = path.join(import.meta.dirname, "../data/border/slovenia.geojson");
+if (!existsSync(borderFile)) throw new Error(`${borderFile} is missing: run make border`);
 
 // Relative URLs: the app resolves them against the page (web/src/main.ts).
 const style: StyleSpecification = {
@@ -59,6 +65,7 @@ const style: StyleSpecification = {
     },
     [DEM]: demSource,
     [ORTHO_SOURCE]: orthoSource,
+    [BORDER_SOURCE]: borderSource(borderFile),
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
@@ -67,9 +74,9 @@ const style: StyleSpecification = {
 
 // Two layer sets share the style: Elevate's, and our PZS-style one (hidden until the app switches
 // to it). The tag tells web/src/basemap.ts which set a layer belongs to.
-const elevateRest = [...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels];
+const elevateRest = [...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, borderMask("border-mask"), ...terrainSymbols, ...contourLabels, ...labels];
 for (const layer of [...base, ...elevateRest]) layer.metadata = { ...(layer.metadata as object | undefined), [STYLE_KEY]: "elevate" };
-const pzsLayers = pzsStyleLayers();
+const pzsLayers = pzsStyleLayers(borderMask("pzs-style-border-mask"));
 for (const layer of pzsLayers) {
   if ((layer.metadata as Record<string, unknown> | undefined)?.[STYLE_KEY] !== "pzs") throw new Error(`${layer.id}: PZS layers must carry metadata ${STYLE_KEY} = "pzs"`);
   if (layer.layout?.visibility !== "none") throw new Error(`${layer.id}: PZS layers must start with visibility: none`);
