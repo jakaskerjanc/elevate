@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as maplibregl from "maplibre-gl";
 import type { StyleSpecification } from "maplibre-gl";
-import { BaseMapControl, loadBaseMode, orthoTileUrl, saveBaseMode, setBaseMode, setBaseModeOnStyle } from "../src/basemap.ts";
+import { BaseMapControl, dropPzs, hasPzsArchive, loadBaseMode, orthoTileUrl, resolveBaseMode, saveBaseMode, setBaseMode, setBaseModeOnStyle } from "../src/basemap.ts";
 
 type Layer = StyleSpecification["layers"][number];
 
@@ -27,6 +27,20 @@ const orthoLayer = (): Layer => ({
   source: "gurs-dof025",
 });
 
+const pzsLayer = (): Layer => ({
+  id: "pzs-map",
+  type: "raster",
+  source: "pzs",
+});
+const pzsHideLayer = (id: string): Layer => ({
+  id,
+  type: "line",
+  source: "openmaptiles",
+  "source-layer": "transportation",
+  metadata: { "elevate:pzs-hide": true },
+  paint: { "line-color": "#f00" },
+});
+
 const styleWithLayers = (layers: Layer[]): StyleSpecification =>
   ({ version: 8, sources: {}, layers }) as StyleSpecification;
 
@@ -35,11 +49,34 @@ const visibility = (layer: Layer) => (layer.layout as { visibility?: string } | 
 /** Minimal map surface for the control: keeps real layer layout state, like MapLibre does. */
 class TestMap {
   readonly layers: Layer[];
+  zoom = 13;
+  private readonly handlers = new Map<string, Set<() => void>>();
   constructor(layers: Layer[]) {
     this.layers = layers;
   }
   getStyle() {
     return { layers: this.layers };
+  }
+  getZoom() {
+    return this.zoom;
+  }
+  /** The PZS source is unknown (as before the style has loaded it) until this is set. */
+  pzsMinzoom: number | undefined = 11;
+  getSource(id: string) {
+    return id === "pzs" && this.pzsMinzoom !== undefined ? { minzoom: this.pzsMinzoom } : undefined;
+  }
+  on(type: string, handler: () => void) {
+    this.handlers.set(type, (this.handlers.get(type) ?? new Set()).add(handler));
+  }
+  off(type: string, handler: () => void) {
+    this.handlers.get(type)?.delete(handler);
+  }
+  listeners(type: string) {
+    return this.handlers.get(type)?.size ?? 0;
+  }
+  setZoom(zoom: number) {
+    this.zoom = zoom;
+    for (const handler of [...(this.handlers.get("zoomend") ?? [])]) handler();
   }
   setLayoutProperty(id: string, property: string, value: unknown) {
     const layer = this.layers.find((l) => l.id === id);
@@ -189,5 +226,218 @@ describe("base map control", () => {
     control.onRemove();
     expect(card.isConnected).toBe(false);
     expect(el.isConnected).toBe(false);
+  });
+});
+
+describe("PZS map mode", () => {
+  it("shows the PZS map over the still-visible ground layers in pzs mode", () => {
+    const style = styleWithLayers([orthoLayer(), pzsLayer(), baseLayer("landcover-wood"), overlayLayer("path-good")]);
+    setBaseModeOnStyle(style, "pzs");
+    expect(visibility(style.layers[0])).toBe("none");
+    expect(visibility(style.layers[1])).toBe("visible");
+    expect(visibility(style.layers[2])).toBe("visible");
+    expect(visibility(style.layers[3])).toBeUndefined();
+  });
+
+  it("hides our trails and labels (pzs-hide layers) in pzs mode and restores them in the other modes", () => {
+    const style = styleWithLayers([pzsLayer(), pzsHideLayer("path-good")]);
+    setBaseModeOnStyle(style, "pzs");
+    expect(visibility(style.layers[1])).toBe("none");
+    setBaseModeOnStyle(style, "terrain");
+    expect(visibility(style.layers[1])).toBe("visible");
+    setBaseModeOnStyle(style, "pzs");
+    setBaseModeOnStyle(style, "ortho");
+    expect(visibility(style.layers[1])).toBe("visible");
+  });
+
+  it("ortho mode still hides the ground layers and the PZS map; terrain hides both rasters", () => {
+    const style = styleWithLayers([orthoLayer(), pzsLayer(), baseLayer("landcover-wood")]);
+    setBaseModeOnStyle(style, "ortho");
+    expect(visibility(style.layers[0])).toBe("visible");
+    expect(visibility(style.layers[1])).toBe("none");
+    expect(visibility(style.layers[2])).toBe("none");
+    setBaseModeOnStyle(style, "terrain");
+    expect(visibility(style.layers[0])).toBe("none");
+    expect(visibility(style.layers[1])).toBe("none");
+    expect(visibility(style.layers[2])).toBe("visible");
+  });
+
+  it("setBaseMode applies the pzs rules to a live map", () => {
+    const layers = [orthoLayer(), pzsLayer(), baseLayer("landuse-residential"), pzsHideLayer("path-good"), overlayLayer("route-extra")];
+    const map = new TestMap(layers);
+    setBaseMode(map as unknown as maplibregl.Map, "pzs");
+    expect(layers.map(visibility)).toEqual(["none", "visible", "visible", "none", undefined]);
+    setBaseMode(map as unknown as maplibregl.Map, "terrain");
+    expect(layers.map(visibility)).toEqual(["none", "none", "visible", "visible", undefined]);
+  });
+
+  it("saves and loads pzs", () => {
+    saveBaseMode("pzs");
+    expect(localStorage.getItem("elevate:base-map")).toBe("pzs");
+    expect(loadBaseMode()).toBe("pzs");
+  });
+
+  it("resolveBaseMode falls back to terrain when pzs is saved but unavailable", () => {
+    expect(resolveBaseMode("pzs", false)).toBe("terrain");
+    expect(resolveBaseMode("pzs", true)).toBe("pzs");
+    expect(resolveBaseMode("ortho", false)).toBe("ortho");
+    expect(resolveBaseMode("terrain", false)).toBe("terrain");
+  });
+});
+
+describe("base map control with the PZS map", () => {
+  function setup(initial: "terrain" | "ortho" | "pzs", pzsAvailable: boolean) {
+    const layers = [orthoLayer(), pzsLayer(), baseLayer("landcover-wood"), overlayLayer("path-good")];
+    const map = new TestMap(layers);
+    const control = new BaseMapControl(initial, pzsAvailable);
+    const el = control.onAdd(map as unknown as maplibregl.Map);
+    document.body.append(el);
+    const card = document.querySelector<HTMLElement>(".elevate-basemap")!;
+    return { layers, el, card };
+  }
+
+  it("offers three radios when the PZS map is available", () => {
+    const { card } = setup("terrain", true);
+    expect([...card.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((i) => i.value)).toEqual(["terrain", "ortho", "pzs"]);
+    expect(card.textContent).toContain("PZS map");
+  });
+
+  it("marks the PZS map as work in progress, and only that option", () => {
+    const { card } = setup("terrain", true);
+    const badges = [...card.querySelectorAll<HTMLElement>(".elevate-basemap-wip")];
+    expect(badges.map((b) => b.textContent)).toEqual(["WIP"]);
+    expect(badges[0].closest("label")!.querySelector<HTMLInputElement>("input")!.value).toBe("pzs");
+    expect(badges[0].closest("label")!.querySelector("b")!.textContent).toContain("PZS map");
+  });
+
+  it("has no pzs radio when unavailable", () => {
+    const { card } = setup("terrain", false);
+    expect(card.querySelector('input[value="pzs"]')).toBeNull();
+    expect(card.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+  });
+
+  it("choosing PZS map saves it and switches the live map", () => {
+    const { layers, card } = setup("terrain", true);
+    const pzs = card.querySelector<HTMLInputElement>('input[value="pzs"]')!;
+    pzs.click();
+    expect(pzs.checked).toBe(true);
+    expect(layers.map(visibility)).toEqual(["none", "visible", "visible", undefined]);
+    expect(localStorage.getItem("elevate:base-map")).toBe("pzs");
+  });
+
+  it("starts in the PZS map when it was saved", () => {
+    const { layers, card } = setup("pzs", true);
+    expect(card.querySelector<HTMLInputElement>('input[value="pzs"]')!.checked).toBe(true);
+    expect(visibility(layers[1])).toBe("visible");
+  });
+});
+
+describe("hasPzsArchive", () => {
+  const stub = (impl: () => Promise<Response>) => vi.fn(impl) as unknown as typeof fetch;
+  const bytes = (text: string, status = 206) => () => Promise.resolve(new Response(new TextEncoder().encode(text), { status }));
+
+  it("is true when the url serves a PMTiles header", async () => {
+    const fetcher = stub(bytes("PMTiles\x03"));
+    expect(await hasPzsArchive("tiles/pzs.pmtiles", fetcher)).toBe(true);
+    expect((fetcher as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1]).toMatchObject({ headers: { Range: "bytes=0-6" } });
+  });
+
+  it("reads only the start of the body when the server ignores the Range header", async () => {
+    let pulls = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls++;
+        if (pulls === 1) controller.enqueue(new TextEncoder().encode("PMTiles\x03"));
+        else if (pulls <= 5) controller.enqueue(new Uint8Array(1024 * 1024)); // stands in for the rest of a 200 MB archive
+        else controller.close();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    expect(await hasPzsArchive("tiles/pzs.pmtiles", stub(() => Promise.resolve(new Response(body, { status: 200 }))))).toBe(true);
+    expect(cancelled).toBe(true);
+    expect(pulls).toBeLessThanOrEqual(2);
+  });
+
+  it("is false for a 404", async () => {
+    expect(await hasPzsArchive("tiles/pzs.pmtiles", stub(bytes("Not found", 404)))).toBe(false);
+  });
+
+  it("is false when a dev server answers a missing file with its index page", async () => {
+    expect(await hasPzsArchive("tiles/pzs.pmtiles", stub(bytes("<!doctype html>", 200)))).toBe(false);
+  });
+
+  it("is false when the request fails", async () => {
+    expect(await hasPzsArchive("tiles/pzs.pmtiles", stub(() => Promise.reject(new TypeError("offline"))))).toBe(false);
+  });
+});
+
+describe("dropPzs", () => {
+  it("removes the PZS source and layer so a site without the archive never requests it", () => {
+    const style = { version: 8, sources: { pzs: { type: "raster" }, "gurs-dof025": { type: "raster" } }, layers: [orthoLayer(), pzsLayer(), baseLayer("landcover-wood")] } as unknown as StyleSpecification;
+    dropPzs(style);
+    expect(Object.keys(style.sources)).toEqual(["gurs-dof025"]);
+    expect(style.layers.map((l) => l.id)).toEqual(["orthophoto", "landcover-wood"]);
+  });
+});
+
+describe("PZS map below its minzoom", () => {
+  const layers = () => [orthoLayer(), pzsLayer(), baseLayer("landcover-wood"), pzsHideLayer("path-good"), pzsHideLayer("place-town")];
+
+  it("keeps our trails and labels visible below the archive's minzoom and hides them from it", () => {
+    const low = layers();
+    const lowMap = new TestMap(low);
+    lowMap.zoom = 9;
+    setBaseMode(lowMap as unknown as maplibregl.Map, "pzs");
+    expect(low.map(visibility)).toEqual(["none", "visible", "visible", "visible", "visible"]);
+
+    const at = layers();
+    const atMap = new TestMap(at);
+    atMap.zoom = 11;
+    setBaseMode(atMap as unknown as maplibregl.Map, "pzs");
+    expect(at.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+  });
+
+  it("follows the zoom while the PZS map is chosen, and only then", () => {
+    const ls = layers();
+    const map = new TestMap(ls);
+    const control = new BaseMapControl("pzs", true);
+    document.body.append(control.onAdd(map as unknown as maplibregl.Map));
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+    map.setZoom(9);
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "visible", "visible"]);
+    map.setZoom(12);
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+
+    document.querySelector<HTMLInputElement>('input[value="terrain"]')!.click();
+    expect(ls.map(visibility)).toEqual(["none", "none", "visible", "visible", "visible"]);
+    map.setZoom(5);
+    map.setZoom(14);
+    expect(ls.map(visibility)).toEqual(["none", "none", "visible", "visible", "visible"]);
+  });
+
+  it("still follows the zoom when the mode was applied before the PZS source had loaded", () => {
+    const ls = layers();
+    const map = new TestMap(ls);
+    map.zoom = 9;
+    map.pzsMinzoom = undefined; // the control is added before the style's sources have loaded
+    const control = new BaseMapControl("pzs", true);
+    control.onAdd(map as unknown as maplibregl.Map);
+    map.pzsMinzoom = 11; // then the source loads and the app applies the saved mode itself, as main.ts does
+    setBaseMode(map as unknown as maplibregl.Map, "pzs");
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "visible", "visible"]);
+    map.setZoom(12);
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+  });
+
+  it("stops listening to the map when the control is removed", () => {
+    const map = new TestMap(layers());
+    const control = new BaseMapControl("pzs", true);
+    control.onAdd(map as unknown as maplibregl.Map);
+    expect(map.listeners("zoomend")).toBe(1);
+    control.onRemove();
+    expect(map.listeners("zoomend")).toBe(0);
   });
 });
