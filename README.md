@@ -80,14 +80,14 @@ The (i) button opens a legend and a short explanation of the planner.
 
 Code is in `web/src/route/`; the place search is in `web/src/search/`.
 
-## Hiking map (PZS style)
+## PZS style
 
-The base map button also offers the **Hiking map**, our own vector style in the look of the
-hiking maps of Planinska zveza Slovenije (PZS). So far it covers the terrain: elevation-tinted
-ground, forest, scrub, rock and scree, water, shading from the north-west, and contours. It is a
-second layer set in the same `style.json` (`style/src/pzs-style/`, every layer tagged
-`metadata["elevate:style"] = "pzs"`); the base map switch shows it instead of the Elevate set. It
-is marked WIP until the trails and labels follow.
+The base map button also offers **PZS style**, our own vector style in the look of the
+hiking maps of Planinska zveza Slovenije (PZS): elevation-tinted ground, forest, scrub, rock and
+scree, water, shading from the north-west, contours, trails by difficulty and marking, roads, and
+labels with the GURS geographical names. It is a second layer set in the same `style.json`
+(`style/src/pzs-style/`, every layer tagged `metadata["elevate:style"] = "pzs"`); the base map
+switch shows it instead of the Elevate set.
 
 It is drawn from our own data only. No PZS material is on the site or in the release.
 
