@@ -291,6 +291,25 @@ describe("hasPzsArchive", () => {
     expect((fetcher as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1]).toMatchObject({ headers: { Range: "bytes=0-6" } });
   });
 
+  it("reads only the start of the body when the server ignores the Range header", async () => {
+    let pulls = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls++;
+        if (pulls === 1) controller.enqueue(new TextEncoder().encode("PMTiles\x03"));
+        else if (pulls <= 5) controller.enqueue(new Uint8Array(1024 * 1024)); // stands in for the rest of a 200 MB archive
+        else controller.close();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    expect(await hasPzsArchive("tiles/pzs.pmtiles", stub(() => Promise.resolve(new Response(body, { status: 200 }))))).toBe(true);
+    expect(cancelled).toBe(true);
+    expect(pulls).toBeLessThanOrEqual(2);
+  });
+
   it("is false for a 404", async () => {
     expect(await hasPzsArchive("tiles/pzs.pmtiles", stub(bytes("Not found", 404)))).toBe(false);
   });

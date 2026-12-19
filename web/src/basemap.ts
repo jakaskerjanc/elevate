@@ -148,8 +148,15 @@ export function loadBaseMode(): BaseMode {
 export async function hasPzsArchive(url: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     const response = await fetcher(url, { headers: { Range: "bytes=0-6" } });
-    if (!response.ok) return false;
-    return new TextDecoder().decode((await response.arrayBuffer()).slice(0, 7)) === "PMTiles";
+    if (!response.ok || !response.body) return false;
+    // A server that ignores Range sends the whole archive: read the first chunk and drop the rest.
+    const reader = response.body.getReader();
+    try {
+      const { value } = await reader.read();
+      return !!value && new TextDecoder().decode(value.slice(0, 7)) === "PMTiles";
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
   } catch {
     return false;
   }
