@@ -19,7 +19,7 @@ if (!reziDir || !pbf || !outDir) {
 }
 
 const NAME_KEYS = ["name", "name:sl", "alt_name", "old_name", "loc_name", "official_name", "short_name"];
-const NAME_FIELDS = ["IME", "NAZIV", "IME_DANOST", "GEOGR_IME", "NAME"];
+const NAME_FIELDS = ["BESEDILO", "IME", "NAZIV", "IME_DANOST", "GEOGR_IME", "NAME"];
 
 function findShp(dir: string): string {
   const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.toLowerCase().endsWith(".shp") ? [path.join(d, e.name)] : []));
