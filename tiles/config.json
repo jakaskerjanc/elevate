@@ -30,7 +30,13 @@
 		"landcover":         { "minzoom":  0, "maxzoom": 14, "simplify_below": 15, "simplify_level": 0.00002, "simplify_ratio": 2, "simplify_algorithm": "visvalingam", "combine_polygons_below": 15 },
 		"ice_shelf":         { "minzoom":  0, "maxzoom":  9, "source": "landcover/ne_10m_antarctic_ice_shelves_polys/ne_10m_antarctic_ice_shelves_polys.shp", "source_columns": ["featurecla"], "simplify_below": 13, "simplify_level": 0.0005, "simplify_algorithm": "visvalingam", "write_to": "landcover" },
 		"glacier":           { "minzoom":  2, "maxzoom":  9, "source": "landcover/ne_10m_glaciated_areas/ne_10m_glaciated_areas.shp", "source_columns": ["featurecla"], "simplify_below": 13, "simplify_level": 0.0005, "simplify_algorithm": "visvalingam", "write_to": "landcover" },
-		"mountain_peak":     { "minzoom": 11, "maxzoom": 14 }
+		"mountain_peak":     { "minzoom": 11, "maxzoom": 14 },
+
+		"rezi_name":         { "minzoom":  8, "maxzoom": 14 },
+		"rezi_z8":           { "minzoom":  8, "maxzoom": 14, "source": "rezi/rezi-z8.geojson",  "source_columns": ["name", "kind", "minzoom", "maxzoom"], "write_to": "rezi_name" },
+		"rezi_z10":          { "minzoom": 10, "maxzoom": 14, "source": "rezi/rezi-z10.geojson", "source_columns": ["name", "kind", "minzoom", "maxzoom"], "write_to": "rezi_name" },
+		"rezi_z13":          { "minzoom": 13, "maxzoom": 14, "source": "rezi/rezi-z13.geojson", "source_columns": ["name", "kind", "minzoom", "maxzoom"], "write_to": "rezi_name" },
+		"rezi_z14":          { "minzoom": 14, "maxzoom": 14, "source": "rezi/rezi-z14.geojson", "source_columns": ["name", "kind", "minzoom", "maxzoom"], "write_to": "rezi_name" }
 	},
 	"settings": {
 		"minzoom": 0,

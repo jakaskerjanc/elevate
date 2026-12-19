@@ -2,7 +2,7 @@
 // Also writes the sprite's source images: every Elevate SVG a layer asked for (src/sprites.ts),
 // resized to the height Elevate draws it, into <sprite-dir> for spreet.
 // Usage: node build-style.ts <out.json> <sprite-dir>
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
@@ -25,6 +25,11 @@ if (!out || !spriteDir) {
   process.exit(2);
 }
 
+// GURS REZI names are in the tiles; the attribution carries the data's date (scripts/get-rezi.sh).
+const reziDateFile = path.join(import.meta.dirname, "../data/rezi/DATE");
+if (!existsSync(reziDateFile)) throw new Error(`${reziDateFile} is missing: run make rezi (scripts/get-rezi.sh)`);
+const reziDate = readFileSync(reziDateFile, "utf8").trim();
+
 // Relative URLs: the app resolves them against the page (web/src/main.ts).
 const style: StyleSpecification = {
   version: 8,
@@ -39,7 +44,8 @@ const style: StyleSpecification = {
       attribution:
         '<a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> ' +
         '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> ' +
-        '| Style based on <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a> by Tobias Kühn (CC BY-NC-SA 4.0)',
+        '| Style based on <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a> by Tobias Kühn (CC BY-NC-SA 4.0) ' +
+        `| Zemljepisna imena: © GURS, REZI, CC BY 4.0 (${reziDate})`,
     },
     // Traced from the DEM in the browser (web/src/dem.ts), 512 px tiles like the DEM's.
     [CONTOURS]: {

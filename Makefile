@@ -109,7 +109,7 @@ $(SPRITES) &: $(STYLE)
 	spreet --minify-index-file --retina $(SPRITE_SRC) $(PUBLIC)/sprites/sprite@2x
 
 style: $(STYLE)
-$(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/src/pzs-style/*.ts) $(wildcard style/elevate-res/*.svg) $(wildcard style/pzs-res/*.svg)
+$(STYLE): style/build-style.ts data/rezi/DATE $(wildcard style/src/*.ts) $(wildcard style/src/pzs-style/*.ts) $(wildcard style/elevate-res/*.svg) $(wildcard style/pzs-res/*.svg)
 	cd style && node build-style.ts ../$(STYLE) ../$(SPRITE_SRC)
 
 # ---- GitHub Pages data: the tiles, generated style assets and place index go on a GitHub Release, which
