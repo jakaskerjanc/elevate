@@ -100,7 +100,7 @@ try {
         { center: view.center, zoom },
       );
       const file = path.join(oursDir, `${view.id}-z${zoom}.png`);
-      await page.screenshot({ path: file });
+      await page.screenshot({ path: file, timeout: 120_000 });
       console.log(`rendered ${path.relative(dataDir, file)}`);
     }
     for (const e of await page.evaluate(() => (window as unknown as { elevateErrors: string[] }).elevateErrors)) {
