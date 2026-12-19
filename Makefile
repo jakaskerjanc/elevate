@@ -21,7 +21,7 @@ SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 PLACES  := $(PUBLIC)/places.json
 
-.PHONY: all pbf shp tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release
+.PHONY: all pbf shp tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release ref-pzs
 
 all: tiles dem assets places
 
@@ -151,6 +151,12 @@ ref-server:
 
 ref:
 	cd web && node scripts/render-ref.ts
+
+# Dev-only: renders the raster PZS sheets as data/ref/pzs-*-z<zoom>.png, the reference the PZS-style
+# vector map is tuned against. The PZS tiles never go to the site.
+ref-pzs: $(PZS)
+	@pmtiles serve data/out --port 8487 --cors='*' & pid=$$!; trap "kill $$pid" EXIT; sleep 2; \
+	cd web && REF_TILES='http://127.0.0.1:8487/pzs/{z}/{x}/{y}.webp' node scripts/render-ref.ts pzs-triglav pzs-stol pzs-storzic pzs-ksa pzs-notranjska
 
 clean-tiles:
 	rm -f $(MAP)
