@@ -1,16 +1,22 @@
 // The base map switch: the Elevate-style terrain map, the GURS DOF025 orthophoto (aerial imagery)
 // beneath the same roads, paths, contours, labels and route, or our PZS-style hiking map. The
-// choice is kept in localStorage. style.json holds two vector layer sets, tagged
-// metadata["elevate:style"] = "elevate" or "pzs", and the orthophoto raster layer. The PZS set is
-// switched against the Elevate set by layer visibility; in ortho mode the opaque Elevate ground
+// choice is kept in localStorage and in the URL hash (`b=`), so a shared link opens on the same
+// map. style.json holds two vector layer sets, tagged metadata["elevate:style"] = "elevate" or
+// "pzs", and the orthophoto raster layer. The PZS set is switched against the Elevate set by
+// layer visibility; in ortho mode the opaque Elevate ground
 // layers (metadata["elevate:terrain-base"]) hide so the orthophoto shows. The app's own layers
 // (route, GPX, closures) carry no tag and are never touched.
 import type * as maplibregl from "maplibre-gl";
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { announceCardOpen, closeOnOtherCard } from "./cards.ts";
+import { hashParams, updateHash } from "./hash.ts";
 import { icon } from "./route/icons.ts";
 
 export type BaseMode = "terrain" | "ortho" | "pzs";
+
+export const BASE_MODE_NAMES: Record<BaseMode, string> = { terrain: "Elevate", ortho: "Satellite", pzs: "PZS style" };
+const HASH_KEY = "b";
+export const asMode = (s: string | null): BaseMode | undefined => (s === "terrain" || s === "ortho" || s === "pzs" ? s : undefined);
 
 const STORAGE_KEY = "elevate:base-map";
 const ORTHO_LAYER_ID = "orthophoto";
@@ -137,10 +143,12 @@ export function setBaseMode(map: maplibregl.Map, mode: BaseMode): void {
   }
 }
 
+/** The link's base map (`#b=`) first, then the one saved on this device. */
 export function loadBaseMode(): BaseMode {
+  const linked = asMode(hashParams().get(HASH_KEY));
+  if (linked) return linked;
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved === "ortho" || saved === "pzs" ? saved : "terrain";
+    return asMode(localStorage.getItem(STORAGE_KEY)) ?? "terrain";
   } catch {
     return "terrain";
   }
@@ -230,6 +238,7 @@ export class BaseMapControl implements maplibregl.IControl {
 
   private apply(): void {
     if (this.map) setBaseMode(this.map, this.mode);
+    updateHash((params) => params.set(HASH_KEY, this.mode));
   }
 
   onRemove(): void {
