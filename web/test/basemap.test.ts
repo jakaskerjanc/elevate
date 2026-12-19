@@ -279,6 +279,14 @@ describe("base map control with the PZS map", () => {
     expect(card.textContent).toContain("PZS map");
   });
 
+  it("marks the PZS map as work in progress, and only that option", () => {
+    const { card } = setup("terrain", true);
+    const badges = [...card.querySelectorAll<HTMLElement>(".elevate-basemap-wip")];
+    expect(badges.map((b) => b.textContent)).toEqual(["WIP"]);
+    expect(badges[0].closest("label")!.querySelector<HTMLInputElement>("input")!.value).toBe("pzs");
+    expect(badges[0].closest("label")!.querySelector("b")!.textContent).toContain("PZS map");
+  });
+
   it("has no pzs radio when unavailable", () => {
     const { card } = setup("terrain", false);
     expect(card.querySelector('input[value="pzs"]')).toBeNull();

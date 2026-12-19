@@ -432,6 +432,19 @@ body,
 .elevate-basemap-option input { position: absolute; opacity: 0; pointer-events: none; }
 .elevate-basemap-option:has(input:focus-visible) { outline: 2px solid var(--elevate-accent); outline-offset: -2px; }
 .elevate-basemap-option b { display: block; font-size: var(--elevate-fs-md); font-weight: 600; }
+.elevate-basemap-wip {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--elevate-subtle);
+  box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.18);
+  color: var(--elevate-muted);
+  font-size: var(--elevate-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
+}
 .elevate-basemap-option small { display: block; color: var(--elevate-muted); font-size: var(--elevate-fs-xs); }
 .elevate-basemap-swatch {
   flex: none;

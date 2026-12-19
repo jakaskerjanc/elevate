@@ -245,7 +245,7 @@ export class BaseMapControl implements maplibregl.IControl {
           ? `<label class="elevate-basemap-option">
         <input type="radio" name="elevate-base-map" value="pzs">
         <span class="elevate-basemap-swatch elevate-basemap-pzs" aria-hidden="true"></span>
-        <span><b>PZS map</b><small>Hiking map (PZS)</small></span>
+        <span><b>PZS map <span class="elevate-basemap-wip">WIP</span></b><small>Hiking map (PZS)</small></span>
       </label>`
           : ""
       }`;
