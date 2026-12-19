@@ -8,6 +8,8 @@ TILEMAKER_IMAGE ?= ghcr.io/systemed/tilemaker:master
 PBF  := data/$(REGION).osm.pbf
 SHP  := data/shp/coastline/water_polygons.shp
 MAP  := data/out/map.pmtiles
+REZI_ZIP := data/rezi/rezi.zip
+REZI := data/shp/rezi/rezi-z14.geojson
 DEM         := data/out/dem.pmtiles
 PZS         := data/out/pzs.pmtiles
 PZS_SRC     := $(sort $(wildcard data/pzs/*.sqlitedb))
@@ -21,7 +23,7 @@ SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 PLACES  := $(PUBLIC)/places.json
 
-.PHONY: all pbf shp tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release ref-pzs
+.PHONY: all pbf shp rezi tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release ref-pzs
 
 all: tiles dem assets places
 
@@ -37,8 +39,16 @@ $(SHP):
 
 # tilemaker runs in Docker (it is AUR-only on Arch). The working directory is data/shp
 # because the OMT config names its shapefiles by relative path (coastline/..., landcover/...).
+# GURS REZI geographical names (CC BY 4.0): downloaded once (delete data/rezi/ to refresh), converted to
+# point GeoJSON per tile zoom (rezi-z8/10/13/14.geojson, $(REZI) is the last) for tilemaker.
+rezi: $(REZI)
+$(REZI_ZIP):
+	scripts/get-rezi.sh
+$(REZI): $(REZI_ZIP) $(PBF) web/scripts/build-rezi.ts web/scripts/rezi.ts
+	cd web && node scripts/build-rezi.ts ../data/rezi ../$(PBF) ../data/shp/rezi
+
 tiles: $(MAP)
-$(MAP): $(PBF) $(SHP) tiles/config.json tiles/process.lua
+$(MAP): $(PBF) $(SHP) $(REZI) tiles/config.json tiles/process.lua
 	mkdir -p data/out data/tmp
 	docker run --rm --user $$(id -u):$$(id -g) -v "$(CURDIR):/work" -w /work/data/shp $(TILEMAKER_IMAGE) \
 		--input /work/$(PBF) --output /work/$@ \
