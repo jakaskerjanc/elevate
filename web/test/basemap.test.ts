@@ -32,15 +32,6 @@ const pzsLayer = (): Layer => ({
   type: "raster",
   source: "pzs",
 });
-const pzsHideLayer = (id: string): Layer => ({
-  id,
-  type: "fill",
-  source: "openmaptiles",
-  "source-layer": "building",
-  metadata: { "elevate:pzs-hide": true },
-  paint: { "fill-color": "#ccc" },
-});
-
 const styleWithLayers = (layers: Layer[]): StyleSpecification =>
   ({ version: 8, sources: {}, layers }) as StyleSpecification;
 
@@ -216,16 +207,6 @@ describe("PZS map mode", () => {
     expect(visibility(style.layers[3])).toBeUndefined();
   });
 
-  it("hides pzs-hide layers in pzs mode and restores them in the other modes", () => {
-    const style = styleWithLayers([pzsLayer(), pzsHideLayer("building")]);
-    setBaseModeOnStyle(style, "pzs");
-    expect(visibility(style.layers[1])).toBe("none");
-    setBaseModeOnStyle(style, "terrain");
-    expect(visibility(style.layers[1])).toBe("visible");
-    setBaseModeOnStyle(style, "ortho");
-    expect(visibility(style.layers[1])).toBe("visible");
-  });
-
   it("ortho mode still hides the ground layers and the PZS map; terrain hides both rasters", () => {
     const style = styleWithLayers([orthoLayer(), pzsLayer(), baseLayer("landcover-wood")]);
     setBaseModeOnStyle(style, "ortho");
@@ -238,25 +219,13 @@ describe("PZS map mode", () => {
     expect(visibility(style.layers[2])).toBe("visible");
   });
 
-  it("a layer that is both terrain-base and pzs-hide follows terrain-base outside pzs mode", () => {
-    const both = baseLayer("water-fill");
-    both.metadata = { "elevate:terrain-base": true, "elevate:pzs-hide": true };
-    const style = styleWithLayers([both]);
-    setBaseModeOnStyle(style, "pzs");
-    expect(visibility(style.layers[0])).toBe("none");
-    setBaseModeOnStyle(style, "ortho");
-    expect(visibility(style.layers[0])).toBe("none");
-    setBaseModeOnStyle(style, "terrain");
-    expect(visibility(style.layers[0])).toBe("visible");
-  });
-
   it("setBaseMode applies the pzs rules to a live map", () => {
-    const layers = [orthoLayer(), pzsLayer(), baseLayer("landuse-residential"), pzsHideLayer("building"), overlayLayer("path-good")];
+    const layers = [orthoLayer(), pzsLayer(), baseLayer("landuse-residential"), overlayLayer("path-good")];
     const map = new TestMap(layers);
     setBaseMode(map as unknown as maplibregl.Map, "pzs");
-    expect(layers.map(visibility)).toEqual(["none", "visible", "visible", "none", undefined]);
+    expect(layers.map(visibility)).toEqual(["none", "visible", "visible", undefined]);
     setBaseMode(map as unknown as maplibregl.Map, "terrain");
-    expect(layers.map(visibility)).toEqual(["none", "none", "visible", "visible", undefined]);
+    expect(layers.map(visibility)).toEqual(["none", "none", "visible", undefined]);
   });
 
   it("saves and loads pzs", () => {

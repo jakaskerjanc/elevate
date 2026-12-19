@@ -57,7 +57,7 @@ const style: StyleSpecification = {
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...ortho, ...pzs, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
+  layers: [...base, ...ortho, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...pzs, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
 };
 
 const ids = new Set<string>();

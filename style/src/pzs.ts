@@ -1,8 +1,10 @@
 // PZS hiking map base layer: raster tiles of Karta Planinske zveze Slovenije from
 // data/out/pzs.pmtiles (`make pzs`, built from OruxMaps .sqlitedb exports, zoom 11-15, 256 px;
-// MapLibre overzooms beyond). It is drawn right after the orthophoto, beneath the trails, labels
-// and route, and is switched on by the app's base map control (web/src/basemap.ts). The terrain
-// base stays visible in this mode, so the map is never blank outside the area the archive covers.
+// MapLibre overzooms beyond). It is drawn above the contours, water, buildings and other terrain
+// layers and below the trails, labels and route (see build-style.ts), and is switched on by the
+// app's base map control (web/src/basemap.ts). Those terrain layers and the terrain base stay
+// visible in this mode, so the PZS tiles cover them where the archive has tiles and the map is
+// never blank outside that area.
 // The map is Planinska zveza Slovenije's: it is not covered by the project's licence.
 import type { SourceSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { Layer } from "./util.ts";

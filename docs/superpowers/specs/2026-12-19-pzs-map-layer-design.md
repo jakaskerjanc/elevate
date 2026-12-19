@@ -54,8 +54,10 @@ regions (more `.sqlitedb` exports) will be added later, so adding one must be ch
 - **`Makefile`:** `pzs` target (`data/out/pzs.pmtiles` depends on `data/pzs/*.sqlitedb` and the
   script); `release` also uploads it.
 - **`style/src/pzs.ts`:** a raster source `pmtiles://tiles/pzs.pmtiles` (tileSize 256, bounds
-  from the archive) and a raster layer `pzs-map`, `visibility: none`, placed right after the
-  orthophoto layer in `style/build-style.ts`.
+  from the archive) and a raster layer `pzs-map`, `visibility: none`, placed above the terrain
+  drawing (hillshade, contours, water, cliffs, buildings) and below the trails in
+  `style/build-style.ts`, so the opaque PZS tiles cover those layers where they have tiles and
+  nothing is hidden outside that area (settled by looking at it, see the plan's Task 3).
 - **`web/src/basemap.ts`:** `BaseMode` gains `"pzs"`; the card gets a third radio ("PZS map",
   "Hiking map (PZS)"); in PZS mode the terrain base stays visible and `pzs-map` shows on top.
   Saved in localStorage like the other modes; the startup rule for orthophoto is kept as is.
