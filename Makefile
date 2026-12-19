@@ -60,7 +60,8 @@ $(DEM):
 # PZS hiking map: OruxMaps .sqlitedb exports in data/pzs/ (several regions, later files go over earlier on
 # overlap, composited) merged into one raster archive of WebP tiles, real zoom 11-15 (web/scripts/pzs-mbtiles.ts,
 # pzs-webp.ts). Needs Node, pmtiles and ImageMagick 7 (magick, with WebP); PZS_WEBP_QUALITY sets the
-# quality (default 80). The map is Planinska zveza Slovenije's, not covered by our licence.
+# quality (default 80). The map is Planinska zveza Slovenije's, not covered by our licence. Dev-only: the
+# reference for `make ref-pzs` and `make compare`; never uploaded or shown on the site.
 pzs: $(PZS)
 $(PZS): $(PZS_SRC) web/scripts/build-pzs.ts web/scripts/pzs-mbtiles.ts web/scripts/pzs-webp.ts
 	@test -n "$(PZS_SRC)" || { echo "put OruxMaps .sqlitedb files in data/pzs/" >&2; exit 1; }
@@ -104,12 +105,11 @@ $(STYLE): style/build-style.ts $(wildcard style/src/*.ts) $(wildcard style/src/p
 # ---- GitHub Pages data: the tiles, generated style assets and place index go on a GitHub Release, which
 # .github/workflows/pages.yml downloads at build time (needs the gh CLI, logged in).
 RELEASE_TAG ?= site-data
-# The PZS archive goes along when data/pzs/ has sources; a release without it hides the option.
-release: assets $(PLACES) $(MAP) $(DEM) $(if $(PZS_SRC),$(PZS))
+release: assets $(PLACES) $(MAP) $(DEM)
 	mkdir -p data/release
 	tar -czf data/release/web-assets.tar.gz -C $(PUBLIC) style.json glyphs sprites places.json
 	gh release view $(RELEASE_TAG) >/dev/null 2>&1 || gh release create $(RELEASE_TAG) --title "Site data" --notes "Tiles and generated style assets for the GitHub Pages build (make release)."
-	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(DEM) $(if $(PZS_SRC),$(PZS)) data/release/web-assets.tar.gz
+	gh release upload $(RELEASE_TAG) --clobber $(MAP) $(DEM) data/release/web-assets.tar.gz
 
 # ---- app
 install: web-install style-install
