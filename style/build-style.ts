@@ -2,12 +2,12 @@
 // Also writes the sprite's source images: every Elevate SVG a layer asked for (src/sprites.ts),
 // resized to the height Elevate draws it, into <sprite-dir> for spreet.
 // Usage: node build-style.ts <out.json> <sprite-dir>
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
 import { ORTHO_SOURCE, ortho, orthoSource } from "./src/basemap.ts";
-import { PZS_LAYER, PZS_SOURCE, pzs, pzsSource } from "./src/pzs.ts";
+import { PZS_PREFIX, STYLE_KEY, pzsStyleLayers } from "./src/pzs-style/index.ts";
 import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
 import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
@@ -25,6 +25,11 @@ if (!out || !spriteDir) {
   process.exit(2);
 }
 
+// GURS REZI names are in the tiles; the attribution carries the data's date (scripts/get-rezi.sh).
+const reziDateFile = path.join(import.meta.dirname, "../data/rezi/DATE");
+if (!existsSync(reziDateFile)) throw new Error(`${reziDateFile} is missing: run make rezi (scripts/get-rezi.sh)`);
+const reziDate = readFileSync(reziDateFile, "utf8").trim();
+
 // Relative URLs: the app resolves them against the page (web/src/main.ts).
 const style: StyleSpecification = {
   version: 8,
@@ -39,7 +44,8 @@ const style: StyleSpecification = {
       attribution:
         '<a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> ' +
         '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> ' +
-        '| Style based on <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a> by Tobias Kühn (CC BY-NC-SA 4.0)',
+        '| Style based on <a href="https://www.openandromaps.org/en/legend/elevate-mountain-hike-theme" target="_blank">Elevate</a> by Tobias Kühn (CC BY-NC-SA 4.0) ' +
+        `| Zemljepisna imena: © GURS, REZI, CC BY 4.0 (${reziDate})`,
     },
     // Traced from the DEM in the browser (web/src/dem.ts), 512 px tiles like the DEM's.
     [CONTOURS]: {
@@ -53,19 +59,25 @@ const style: StyleSpecification = {
     },
     [DEM]: demSource,
     [ORTHO_SOURCE]: orthoSource,
-    [PZS_SOURCE]: pzsSource,
   },
   sprite: "sprites/sprite",
   glyphs: "glyphs/{fontstack}/{range}.pbf",
-  layers: [...base, ...ortho, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...pzs, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
+  layers: [],
 };
 
-// Everything drawn above the PZS map layer (our trails, symbols, labels) is hidden while the PZS
-// map shows, which has its own (web/src/basemap.ts reads this tag).
-const pzsAt = style.layers.findIndex((layer) => layer.id === PZS_LAYER);
-if (pzsAt < 0) throw new Error(`layer ${PZS_LAYER} is missing`);
-for (const layer of style.layers.slice(pzsAt + 1)) {
-  layer.metadata = { ...(layer.metadata as object | undefined), "elevate:pzs-hide": true };
+// Two layer sets share the style: Elevate's, and our PZS-style one (hidden until the app switches
+// to it). The tag tells web/src/basemap.ts which set a layer belongs to.
+const elevateRest = [...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, ...terrainSymbols, ...contourLabels, ...labels];
+for (const layer of [...base, ...elevateRest]) layer.metadata = { ...(layer.metadata as object | undefined), [STYLE_KEY]: "elevate" };
+const pzsLayers = pzsStyleLayers();
+for (const layer of pzsLayers) {
+  if ((layer.metadata as Record<string, unknown> | undefined)?.[STYLE_KEY] !== "pzs") throw new Error(`${layer.id}: PZS layers must carry metadata ${STYLE_KEY} = "pzs"`);
+  if (layer.layout?.visibility !== "none") throw new Error(`${layer.id}: PZS layers must start with visibility: none`);
+}
+style.layers = [...base, ...ortho, ...pzsLayers, ...elevateRest];
+
+for (const layer of style.layers) {
+  if (layer.id.startsWith(PZS_PREFIX) && (layer.metadata as Record<string, unknown> | undefined)?.[STYLE_KEY] !== "pzs") throw new Error(`${layer.id}: layers named ${PZS_PREFIX}* must be tagged pzs`);
 }
 
 const ids = new Set<string>();
@@ -88,8 +100,8 @@ console.log(`wrote ${out}: ${style.layers.length} layers`);
 // the drawn size, so spreet rasterises them at that size (and twice it for @2x).
 rmSync(spriteDir, { recursive: true, force: true });
 mkdirSync(spriteDir, { recursive: true });
-for (const [name, { file, height }] of usedImages()) {
-  const svg = readFileSync(path.join(import.meta.dirname, "elevate-res", `${file}.svg`), "utf8");
+for (const [name, { file, height, dir }] of usedImages()) {
+  const svg = readFileSync(path.join(import.meta.dirname, dir, `${file}.svg`), "utf8");
   const root = svg.match(/<svg\b[^>]*>/)?.[0];
   if (!root) throw new Error(`${file}.svg: no <svg> element`);
   const attr = (k: string) => root.match(new RegExp(`\\s${k}="([^"]*)"`))?.[1];

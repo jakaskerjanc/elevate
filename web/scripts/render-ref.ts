@@ -8,24 +8,15 @@
 // from zoom z+1.
 // Env: REF_TILES (default http://127.0.0.1:8486/{z}/{x}/{y}.png?task=elevate),
 //      CHROMIUM (default /usr/bin/chromium).
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright-core";
-
-interface View {
-  id: string;
-  center: [number, number];
-}
-interface Views {
-  zooms: number[];
-  viewport: { width: number; height: number };
-  views: View[];
-}
+import { loadViews, viewZooms, type View } from "./views.ts";
 
 const TILE = 256;
 const tiles = process.env.REF_TILES ?? "http://127.0.0.1:8486/{z}/{x}/{y}.png?task=elevate";
 const refDir = path.resolve(import.meta.dirname, "../../data/ref");
-const config: Views = JSON.parse(readFileSync(path.join(import.meta.dirname, "views.json"), "utf8"));
+const config = loadViews();
 const only = process.argv.slice(2);
 const views = only.length ? config.views.filter((v) => only.includes(v.id)) : config.views;
 if (!views.length) throw new Error(`no views match ${only.join(", ")}`);
@@ -60,7 +51,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 try {
   const page = await browser.newPage({ viewport: config.viewport });
   for (const view of views) {
-    for (const zoom of config.zooms) {
+    for (const zoom of viewZooms(view, config)) {
       await page.setContent(mosaic(view, zoom));
       // Tiles are rendered on request, so this can take a while on first load.
       await page.waitForFunction(
@@ -68,8 +59,12 @@ try {
         null,
         { timeout: 180_000 },
       );
+      const imgCount = await page.evaluate(() => document.images.length);
       const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src));
-      if (broken.length) throw new Error(`tiles failed to load (is the server running? make ref-server):\n  ${broken.join("\n  ")}`);
+      // A PZS archive covers only its sheets: tiles beyond the edge stay blank (white). Only a
+      // view with no tile at all means the server is not running.
+      if (broken.length === imgCount) throw new Error(`no tile loaded (is the server running? make ref-server):\n  ${broken.slice(0, 5).join("\n  ")}`);
+      if (broken.length) console.warn(`  ${view.id} z${zoom}: ${broken.length} of ${imgCount} tiles missing (left blank)`);
       const file = path.join(refDir, `${view.id}-z${zoom}.png`);
       await page.screenshot({ path: file });
       console.log(`reference ${path.relative(path.dirname(refDir), file)}`);

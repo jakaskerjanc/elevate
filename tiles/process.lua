@@ -29,6 +29,7 @@ way_memo = true
 local name_memo = (preferred_language == nil and #additional_languages == 0) and { preferred_language_attribute } or nil
 way_memo_values = { name = name_memo, ref = { "ref" } }
 -- way_function uses NextRelation() only to test for a relation, and the relations' tags only through FindInRelation
+-- (the boundary and route=hiking/foot membership checks below)
 way_memo_relations = true
 -- node_function, likewise (the same tags: node_function only tests them for being empty and copies them unchanged)
 node_memo = true
@@ -405,6 +406,12 @@ function relation_scan_function()
 	if Find("type")=="boundary" and (boundary=="national_park" or boundary=="protected_area") then
 		Accept()
 	end
+	-- elevate: hiking routes, so the paths and tracks that belong to one come out as marked trails
+	-- (nearly every hiking relation in Slovenia is a PZS-marked route)
+	local route = Find("route")
+	if Find("type")=="route" and (route=="hiking" or route=="foot") then
+		Accept()
+	end
 end
 
 -- elevate: protected-area boundary relations as 'park' label points
@@ -454,10 +461,23 @@ function write_to_transportation_layer(minzoom, highway_class, subclass, ramp, s
 				local name = Find("name")
 				if name ~= "" then Attribute("name", name) end
 			end
+			if IsMarkedRoute() then AttributeInteger("marked", 1) end
 		elseif highway_class == "track" then
 			local grade = Find("tracktype")
 			if grade ~= "" then Attribute("tracktype", grade) end
+			if IsMarkedRoute() then AttributeInteger("marked", 1) end
 		end
+	end
+end
+
+-- elevate: whether the way belongs to a hiking or foot route relation
+function IsMarkedRoute()
+	RestartRelations()
+	while true do
+		local rel = NextRelation()
+		if not rel then return false end
+		local route = FindInRelation("route")
+		if route == "hiking" or route == "foot" then return true end
 	end
 end
 
