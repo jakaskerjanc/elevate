@@ -85,6 +85,7 @@ class TestMap {
 beforeEach(() => {
   localStorage.clear();
   document.body.replaceChildren();
+  history.replaceState(null, "", location.pathname);
 });
 
 describe("base mode style", () => {
@@ -131,6 +132,23 @@ describe("remembering the base mode", () => {
     saveBaseMode("ortho");
     expect(localStorage.getItem("elevate:base-map")).toBe("ortho");
     expect(loadBaseMode()).toBe("ortho");
+  });
+
+  it("prefers the link's base map (#b=) over the saved one", () => {
+    saveBaseMode("ortho");
+    history.replaceState(null, "", "#map=12/46.3/13.8&b=pzs");
+    expect(loadBaseMode()).toBe("pzs");
+    history.replaceState(null, "", "#b=nonsense");
+    expect(loadBaseMode()).toBe("ortho");
+  });
+
+  it("the control keeps its mode in the hash, next to the other parameters", () => {
+    history.replaceState(null, "", "#map=12/46.3/13.8&r=abc");
+    const control = new BaseMapControl("terrain");
+    control.onAdd(new TestMap([orthoLayer()]) as unknown as maplibregl.Map);
+    expect(location.hash).toBe("#map=12/46.3/13.8&r=abc&b=terrain");
+    document.querySelector<HTMLInputElement>('input[value="ortho"]')!.click();
+    expect(location.hash).toBe("#map=12/46.3/13.8&r=abc&b=ortho");
   });
 
   it("falls back to terrain for an unknown saved value", () => {

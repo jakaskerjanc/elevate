@@ -12,7 +12,8 @@ const paths = {
   reverse: '<path d="M7 3 3 7l4 4M3 7h13M17 21l4-4-4-4M21 17H8"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-  upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  // a file with an arrow going into it: open a file into the map (not "download")
+  import: '<path d="M8 8V4.5A1.5 1.5 0 0 1 9.5 3H15l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V16"/><path d="M15 3v5h5"/><path d="M2.5 12H13M10 9l3 3-3 3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   start: '<circle cx="12" cy="12" r="8"/><path d="M10 8.5 15.5 12 10 15.5z" fill="currentColor"/>',
   finish: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5" fill="currentColor" fill-opacity=".18"/>',
@@ -23,6 +24,10 @@ const paths = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
   layers: '<path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12 9.5 5 9.5-5"/><path d="m2.5 16 9.5 5 9.5-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  file: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/>',
   // place kinds (search results)
   peak: '<path d="M2 20 9.5 6.5 14 14l2.5-3.5L22 20z"/><path d="m7.4 10.3 2.1 1.7 2-1.6"/>',
   pass: '<path d="M2 20 7 6l5 8 5-8 5 14"/><path d="M12 17.5v2.5"/>',

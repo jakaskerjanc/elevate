@@ -1,16 +1,18 @@
 // Route planner UI: the side panel (difficulty, six totals, elevation chart coloured by the kind
-// of way, undo/redo, GPX), an imported-GPX overlay, and the plan kept in the URL hash and
+// of way, undo/redo, sharing), an imported-GPX overlay, and the plan kept in the URL hash and
 // localStorage.
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import type { Dem } from "../dem.ts";
+import { hashParams, updateHash } from "../hash.ts";
 import { DemSampler, demTileSource } from "./elevation.ts";
 import { cumulative, simplifyTo, type LngLat } from "./geo.ts";
-import { parseGpx, toGpx, type GpxTrack } from "./gpx.ts";
+import { parseGpx, type GpxTrack } from "./gpx.ts";
 import { icon, type IconName } from "./icons.ts";
 import { BROUTER_PROFILE, emptyPlan, planFromParams, planFromPoints, planToParams, type Plan } from "./plan.ts";
 import { Planner, type RouteSummary } from "./planner.ts";
 import { ProfileChart } from "./profile.ts";
+import { ShareDialog } from "./share.ts";
 import { BottomSheet, PHONE } from "./sheet.ts";
 import elevateProfile from "./elevate.brf?raw";
 import { brouterRouter, BROUTER_URL, limitConcurrency, routingWarning, withFallback } from "./router.ts";
@@ -128,7 +130,7 @@ function showPlan(map: maplibregl.Map, plan: Plan, hadView: boolean): void {
 }
 
 function loadPlan(): Plan {
-  const fromHash = planFromParams(new URLSearchParams(location.hash.slice(1)));
+  const fromHash = planFromParams(hashParams());
   if (fromHash) return fromHash;
   try {
     return planFromParams(new URLSearchParams(localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY) ?? "")) ?? emptyPlan();
@@ -139,13 +141,11 @@ function loadPlan(): Plan {
 
 /** Writes r/p/s into the hash next to MapLibre's `map=` parameter, and into localStorage. */
 function savePlan(plan: Plan): void {
-  const params = new URLSearchParams(location.hash.slice(1));
-  for (const k of ROUTE_PARAMS) params.delete(k);
   const own = planToParams(plan);
-  for (const [k, v] of Object.entries(own)) params.set(k, v);
-  // Same format MapLibre writes (it decodes its own parameter the same way).
-  const hash = decodeURIComponent(params.toString()).replace(/=&/g, "&").replace(/=$/, "");
-  history.replaceState(history.state, "", location.href.replace(/(#.*)?$/, hash ? `#${hash}` : ""));
+  updateHash((params) => {
+    for (const k of ROUTE_PARAMS) params.delete(k);
+    for (const [k, v] of Object.entries(own)) params.set(k, v);
+  });
   try {
     localStorage.setItem(STORAGE_KEY, new URLSearchParams(own).toString());
   } catch {
@@ -265,8 +265,8 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
         ${iconButton("reverse", "reverse", "Reverse direction")}
         ${iconButton("clear", "trash", "Remove all points")}
         <span class="elevate-sep"></span>
-        ${iconButton("export", "download", "Export GPX")}
-        <label class="elevate-icon-btn" title="Import GPX (shown on the map)" aria-label="Import GPX">${icon("upload")}<input type="file" accept=".gpx,application/gpx+xml" hidden></label>
+        ${iconButton("share", "share", "Share link or GPX file")}
+        <label class="elevate-icon-btn" title="Import GPX (shown on the map)" aria-label="Import GPX">${icon("import")}<input type="file" accept=".gpx,application/gpx+xml" hidden></label>
       </div>
     </header>
     <div class="elevate-difficulty" data-difficulty>
@@ -294,6 +294,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     </div>`;
   const $ = <T extends Element = HTMLElement>(sel: string) => element.querySelector<T>(sel)!;
   $("[data-chart]").append(chart.element);
+  const share = new ShareDialog(planner);
 
   const avoidClimb = $<HTMLInputElement>("[data-avoid-climb]");
   avoidClimb.addEventListener("change", () => planner.setAvoidClimb(avoidClimb.checked));
@@ -319,7 +320,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     else if (act === "redo") planner.redo();
     else if (act === "reverse") planner.reverse();
     else if (act === "clear") planner.clear();
-    else if (act === "export") exportGpx(planner);
+    else if (act === "share") share.open();
     else if (act === "close-import") imported.clear();
     else if (act === "settings") onSettings();
     else if (act === "to-route" && imported.track) {
@@ -373,7 +374,7 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     $<HTMLButtonElement>("[data-act=redo]").disabled = !planner.history.canRedo;
     $<HTMLButtonElement>("[data-act=reverse]").disabled = plan.waypoints.length < 2;
     $<HTMLButtonElement>("[data-act=clear]").disabled = !plan.waypoints.length;
-    $<HTMLButtonElement>("[data-act=export]").disabled = !planner.summary()?.coords.length;
+    $<HTMLButtonElement>("[data-act=share]").disabled = !plan.waypoints.length;
     $("[data-import]").hidden = !imported.summary;
     if (imported.summary) {
       const i = imported.summary;
@@ -381,24 +382,4 @@ function buildPanel(planner: Planner, imported: ImportedTrack, chart: ProfileCha
     }
   };
   return { element, update, onSettings: (f: () => void) => (onSettings = f) };
-}
-
-function exportGpx(planner: Planner): void {
-  const s = planner.summary();
-  if (!s?.coords.length) return;
-  const date = new Date().toISOString().slice(0, 10);
-  const name = `elevate ${date}`;
-  const xml = toGpx({
-    name,
-    tracks: [{ name, coords: s.coords }],
-    waypoints: planner.plan.waypoints.map((w, i, all) => ({
-      lngLat: w.lngLat,
-      name: i === 0 ? "Start" : i === all.length - 1 ? "End" : String(i),
-    })),
-  });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([xml], { type: "application/gpx+xml" }));
-  a.download = `elevate-${date}.gpx`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
