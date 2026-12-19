@@ -49,14 +49,17 @@ export const pzsColors = {
   halo: "rgba(255,255,255,0.75)",
 } as const;
 
+/** Crimson Text (Minion-like serif) and PT Sans (Myriad-like sans), as the PZS sheets letter with. */
 export const pzsFonts = {
-  serif: ["LiberationSerif-Regular"],
-  serifBold: ["LiberationSerif-Bold"],
-  serifItalic: ["LiberationSerif-Italic"],
-  serifBoldItalic: ["LiberationSerif-BoldItalic"],
-  sans: ["LiberationSans-Regular"],
-  sansBold: ["LiberationSans-Bold"],
-} satisfies Record<string, string[]>;
+  serif: ["CrimsonText-Regular"],
+  serifBold: ["CrimsonText-Bold"],
+  serifItalic: ["CrimsonText-Italic"],
+  serifBoldItalic: ["CrimsonText-BoldItalic"],
+  sans: ["PTSans-Regular"],
+  sansItalic: ["PTSans-Italic"],
+  sansBold: ["PTSans-Bold"],
+  sansNarrowBold: ["PTSansNarrow-Bold"],
+}
 
 /** Line widths (px) by zoom, as [zoom, width] stops. */
 export const pzsWidths = {
