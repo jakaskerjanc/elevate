@@ -7,7 +7,7 @@ import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
 import { ORTHO_SOURCE, ortho, orthoSource } from "./src/basemap.ts";
-import { PZS_SOURCE, pzs, pzsSource } from "./src/pzs.ts";
+import { PZS_LAYER, PZS_SOURCE, pzs, pzsSource } from "./src/pzs.ts";
 import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
 import { CONTOURS, contourLabels, contours } from "./src/contours.ts";
@@ -59,6 +59,14 @@ const style: StyleSpecification = {
   glyphs: "glyphs/{fontstack}/{range}.pbf",
   layers: [...base, ...ortho, ...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...pzs, ...transport, ...terrainSymbols, ...contourLabels, ...labels],
 };
+
+// Everything drawn above the PZS map layer (our trails, symbols, labels) is hidden while the PZS
+// map shows, which has its own (web/src/basemap.ts reads this tag).
+const pzsAt = style.layers.findIndex((layer) => layer.id === PZS_LAYER);
+if (pzsAt < 0) throw new Error(`layer ${PZS_LAYER} is missing`);
+for (const layer of style.layers.slice(pzsAt + 1)) {
+  layer.metadata = { ...(layer.metadata as object | undefined), "elevate:pzs-hide": true };
+}
 
 const ids = new Set<string>();
 for (const layer of style.layers) {

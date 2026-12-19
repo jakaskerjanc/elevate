@@ -10,14 +10,15 @@ regions (more `.sqlitedb` exports) will be added later, so adding one must be ch
 ## Goals
 
 - A third option, **PZS map**, in the base map card next to Terrain and Orthophoto.
-- It behaves like the orthophoto: our trails, labels, contours and route stay on top.
+- Our trails, symbols and labels are hidden in this mode (user's choice, option C, 2026-12-19);
+  only the planner's route, GPX track and closures are drawn on top of the PZS tiles.
 - Outside the covered area the terrain base still shows, so the map never goes blank.
 - Adding a region = drop a `.sqlitedb` into `data/pzs/`, run `make pzs`, then `make release`.
 - Static site, no backend, same hosting as the other tiles (GitHub Release `site-data`).
 
 ## Non-goals
 
-- No per-region UI, no overlay-with-opacity slider, no separate mode that hides our trails.
+- No per-region UI, no overlay-with-opacity slider.
 - No WebP re-encoding yet (revisit when the site nears the size limit, see Constraints).
 - No PZS legend.
 

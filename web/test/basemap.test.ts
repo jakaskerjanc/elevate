@@ -32,6 +32,15 @@ const pzsLayer = (): Layer => ({
   type: "raster",
   source: "pzs",
 });
+const pzsHideLayer = (id: string): Layer => ({
+  id,
+  type: "line",
+  source: "openmaptiles",
+  "source-layer": "transportation",
+  metadata: { "elevate:pzs-hide": true },
+  paint: { "line-color": "#f00" },
+});
+
 const styleWithLayers = (layers: Layer[]): StyleSpecification =>
   ({ version: 8, sources: {}, layers }) as StyleSpecification;
 
@@ -207,6 +216,17 @@ describe("PZS map mode", () => {
     expect(visibility(style.layers[3])).toBeUndefined();
   });
 
+  it("hides our trails and labels (pzs-hide layers) in pzs mode and restores them in the other modes", () => {
+    const style = styleWithLayers([pzsLayer(), pzsHideLayer("path-good")]);
+    setBaseModeOnStyle(style, "pzs");
+    expect(visibility(style.layers[1])).toBe("none");
+    setBaseModeOnStyle(style, "terrain");
+    expect(visibility(style.layers[1])).toBe("visible");
+    setBaseModeOnStyle(style, "pzs");
+    setBaseModeOnStyle(style, "ortho");
+    expect(visibility(style.layers[1])).toBe("visible");
+  });
+
   it("ortho mode still hides the ground layers and the PZS map; terrain hides both rasters", () => {
     const style = styleWithLayers([orthoLayer(), pzsLayer(), baseLayer("landcover-wood")]);
     setBaseModeOnStyle(style, "ortho");
@@ -220,12 +240,12 @@ describe("PZS map mode", () => {
   });
 
   it("setBaseMode applies the pzs rules to a live map", () => {
-    const layers = [orthoLayer(), pzsLayer(), baseLayer("landuse-residential"), overlayLayer("path-good")];
+    const layers = [orthoLayer(), pzsLayer(), baseLayer("landuse-residential"), pzsHideLayer("path-good"), overlayLayer("route-extra")];
     const map = new TestMap(layers);
     setBaseMode(map as unknown as maplibregl.Map, "pzs");
-    expect(layers.map(visibility)).toEqual(["none", "visible", "visible", undefined]);
+    expect(layers.map(visibility)).toEqual(["none", "visible", "visible", "none", undefined]);
     setBaseMode(map as unknown as maplibregl.Map, "terrain");
-    expect(layers.map(visibility)).toEqual(["none", "none", "visible", undefined]);
+    expect(layers.map(visibility)).toEqual(["none", "none", "visible", "visible", undefined]);
   });
 
   it("saves and loads pzs", () => {

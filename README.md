@@ -83,10 +83,11 @@ Code is in `web/src/route/`; the place search is in `web/src/search/`.
 ## PZS map
 
 The base map button also offers the **PZS map**: the hiking map of Planinska zveza Slovenije
-(*Karta Planinske zveze Slovenije*). It is drawn above our contours, water and buildings and below
-the trails, labels and route, so the PZS tiles cover our terrain drawing where they have tiles, and
-the terrain map shows through everywhere else. The option is hidden on a site built without the
-archive.
+(*Karta Planinske zveze Slovenije*). In this mode our trails, symbols and labels are hidden, so
+you see the PZS map as printed with only the planned route, GPX track and closures on top. Our
+terrain, contours and water lie under the PZS tiles and show where they have none. Our trails
+and labels do not come back there, so between regions the map is bare terrain colour.
+The option is hidden on a site built without the archive.
 
 The tiles are **not ours and not covered by this project's licence**: they are PZS's map, taken
 from OruxMaps exports (`.sqlitedb`) and shown with PZS credited in the map's attribution.

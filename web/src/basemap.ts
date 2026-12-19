@@ -14,6 +14,8 @@ const ORTHO_LAYER_ID = "orthophoto";
 const PZS_LAYER_ID = "pzs-map";
 const PZS_SOURCE_ID = "pzs";
 const TERRAIN_BASE = "elevate:terrain-base";
+/** Style layers drawn above the PZS map (our trails, symbols, labels): hidden while it shows. */
+export const PZS_HIDE = "elevate:pzs-hide";
 const ORTHO_PROTOCOL = "gurs-ortho";
 
 // GURS DOF025 WMS (EPSG:3857). Tile requests go through the "gurs-ortho" protocol below, which
@@ -88,21 +90,25 @@ export function setupOrtho(maplibre: typeof maplibregl): void {
 
 type Layer = Pick<LayerSpecification, "id" | "layout"> & { metadata?: unknown };
 
-const isTerrainBase = (layer: Layer): boolean =>
-  (layer.metadata as Record<string, unknown> | undefined)?.[TERRAIN_BASE] === true;
+const hasMeta = (layer: Layer, key: string): boolean => (layer.metadata as Record<string, unknown> | undefined)?.[key] === true;
 
 /**
  * The visibility a base mode gives a layer, or undefined for a layer it does not manage:
  * - the orthophoto shows only in ortho mode, the PZS map only in pzs mode;
  * - opaque ground layers (terrain-base) hide in ortho mode and show otherwise, so the terrain
  *   still fills the map outside the area the PZS map covers;
+ * - layers tagged pzs-hide (everything the style draws above the PZS layer: trails, symbols,
+ *   labels) hide in pzs mode, leaving the PZS map's own trails and labels, and show otherwise.
  * The PZS layer sits above the contours, water, buildings and the other terrain drawing in the
  * style, so inside the area it covers those are simply painted over, and outside it they remain.
+ * The route, GPX track and closures are the app's own layers and are never touched here.
  */
 function modeVisibility(layer: Layer, mode: BaseMode): "visible" | "none" | undefined {
   if (layer.id === ORTHO_LAYER_ID) return mode === "ortho" ? "visible" : "none";
   if (layer.id === PZS_LAYER_ID) return mode === "pzs" ? "visible" : "none";
-  if (isTerrainBase(layer)) return mode === "ortho" ? "none" : "visible";
+  if (mode === "pzs" && hasMeta(layer, PZS_HIDE)) return "none";
+  if (hasMeta(layer, TERRAIN_BASE)) return mode === "ortho" ? "none" : "visible";
+  if (hasMeta(layer, PZS_HIDE)) return "visible";
   return undefined;
 }
 
