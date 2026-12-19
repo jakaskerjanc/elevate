@@ -114,7 +114,7 @@ export class Planner extends EventTarget {
       });
     }
     map.on("move", () => this.drawGuide());
-    map.on("click", (e) => this.onClick(e));
+    map.on("click", (e) => this.onClickOrDoubleClick(e));
     map.on("contextmenu", (e) => this.openMenu(e));
     map.on("movestart", () => this.closeMenu());
     document.addEventListener("keydown", (e) => e.key === "Escape" && this.closeOverlays());
@@ -174,8 +174,29 @@ export class Planner extends EventTarget {
   }
 
   // ------------------------------------------------------------------ map events
-  private onClick(e: MapMouseEvent): void {
+  /**
+   * A double click zooms the map (MapLibre's own handler), so the first click of a pair must not
+   * act. Each click waits briefly; a second one close by cancels it. Costs a short delay on every
+   * single click.
+   */
+  private pendingClick?: { timer: number; point: { x: number; y: number }; run: () => void };
+  private onClickOrDoubleClick(e: MapMouseEvent): void {
     if (Date.now() < this.dragUntil) return;
+    const pending = this.pendingClick;
+    if (pending) {
+      clearTimeout(pending.timer);
+      this.pendingClick = undefined;
+      if (Math.hypot(e.point.x - pending.point.x, e.point.y - pending.point.y) < 12) return;
+      pending.run(); // a different spot: that was a separate click after all
+    }
+    const run = () => {
+      this.pendingClick = undefined;
+      this.onClick(e);
+    };
+    this.pendingClick = { timer: window.setTimeout(run, 250), point: { x: e.point.x, y: e.point.y }, run };
+  }
+
+  private onClick(e: MapMouseEvent): void {
     if ((e.originalEvent.target as Element | null)?.closest?.(".elevate-wp, .elevate-menu, .maplibregl-popup")) return;
     // An interactive overlay (trail closures) gets first claim on the click. Its popup replaces
     // the others instead of a route point being added.
