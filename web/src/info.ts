@@ -33,6 +33,11 @@ const marker = (text: string, cls: string) => `<span class="elevate-badge ${cls}
 
 const row = (swatch: string, name: string, text = "") =>
   `<li>${swatch}<div><b>${name}</b>${text ? `<span>${text}</span>` : ""}</div></li>`;
+// A grade row: the code (T1–T6) in its own column, so the list scans by grade.
+const gradeRow = (swatch: string, code: string, name: string, text: string) =>
+  row(swatch, `<abbr class="elevate-grade-code" title="SAC grade ${code}">${code}</abbr> ${name}`, text);
+// A term and its explanation in the prose sections.
+const term = (name: string, text: string) => `<dt>${name}</dt><dd>${text}</dd>`;
 
 const CONTENT = `
   <header class="elevate-panel-head">
@@ -47,12 +52,12 @@ const CONTENT = `
     <ul class="elevate-legend-list">
       ${row(svg(line("#9C6800", 3)), "Path without a grade")}
       ${row(svg(line("#8A8A8A", 3)), "Footway, paved path")}
-      ${row(grade(T.t1, 1), "T1 hiking", "Easy trail; trainers are fine.")}
-      ${row(grade(T.t2, 2), "T2 mountain hiking", "Steep in places; hiking shoes.")}
-      ${row(grade(T.t3, 3), "T3 demanding mountain hiking", "Exposed, usually secured; hands for balance.")}
-      ${row(grade(T.t4, 4), "T4 alpine hiking", "Hands needed (climbing grade I); exposed.")}
-      ${row(grade(T.t4, 5), "T5 demanding alpine hiking", "Easy climbing (I–II); snow, glaciers.")}
-      ${row(grade(T.t4, 6), "T6 difficult alpine hiking", "Climbing (II); severe exposure.")}
+      ${gradeRow(grade(T.t1, 1), "T1", "hiking", "Easy trail; trainers are fine.")}
+      ${gradeRow(grade(T.t2, 2), "T2", "mountain hiking", "Steep in places; hiking shoes.")}
+      ${gradeRow(grade(T.t3, 3), "T3", "demanding mountain hiking", "Exposed, usually secured; hands for balance.")}
+      ${gradeRow(grade(T.t4, 4), "T4", "alpine hiking", "Hands needed (climbing grade I); exposed.")}
+      ${gradeRow(grade(T.t4, 5), "T5", "demanding alpine hiking", "Easy climbing (I–II); snow, glaciers.")}
+      ${gradeRow(grade(T.t4, 6), "T6", "difficult alpine hiking", "Climbing (II); severe exposure.")}
       ${row(ferrata, "Via ferrata", "Grey bars, and a green carabiner, on a via ferrata or a path with a via ferrata grade.")}
     </ul>
   </section>
@@ -68,7 +73,6 @@ const CONTENT = `
     </ul>
   </section>
 
-
   <section>
     <h2>Your route</h2>
     <ul class="elevate-legend-list">
@@ -82,25 +86,31 @@ const CONTENT = `
 
   <section class="elevate-info-text">
     <h2>How routing works</h2>
-    <p><b>Difficulty limit</b> is the hardest grade the route may use; harder trails are avoided unless there
-    is no other way. The default, T6, rules nothing out, but easier trails are still preferred: each grade
-    up counts as about 30 % more distance, so a T6 trail is taken when the way around on T2 trails is about
-    three times as long. Pick a lower grade to keep the route off harder ones. Via ferratas count by their
-    grade too; one without a grade counts as T5.</p>
-    <p><b>Reduce climbing</b> makes every metre up or down cost about as much as 7 m of walking, so the
-    route takes a longer way when it saves enough height. It cannot lower the climb to a point you chose.</p>
-    <p><b>Shortest</b> counts distance alone: the route no longer prefers easier grades, marked trails
-    or better surfaces, but it still keeps to the difficulty limit. With "Reduce climbing" on as well,
-    metres up and down still count.</p>
-    <p><b>Off-trail:</b> Shift+click adds a point reached in a straight line; the switch in a point's
-    popup does the same for an existing point.</p>
+    <dl>
+      ${term("Difficulty limit", `The hardest grade the route may use; harder trails are avoided unless there
+      is no other way. The default, T6, rules nothing out, but easier trails are still preferred: each grade
+      up counts as about 30 % more distance, so a T6 trail is taken when the way around on T2 trails is about
+      three times as long. Pick a lower grade to keep the route off harder ones. Via ferratas count by their
+      grade too; one without a grade counts as T5.`)}
+      ${term("Reduce climbing", `Makes every metre up or down cost about as much as 7 m of walking, so the
+      route takes a longer way when it saves enough height. It cannot lower the climb to a point you chose.`)}
+      ${term("Shortest", `Counts distance alone: the route no longer prefers easier grades, marked trails
+      or better surfaces, but it still keeps to the difficulty limit. With "Reduce climbing" on as well,
+      metres up and down still count.`)}
+      ${term("Off-trail", `<kbd>Shift</kbd>+click adds a point reached in a straight line; the switch in a point's
+      popup does the same for an existing point.`)}
+    </dl>
+  </section>
+
+  <section class="elevate-info-text">
     <h2>Times and elevations</h2>
-    <p><b>Time</b> follows DIN 33466:
-    4 km/h on the flat, 300 m/h up, 500 m/h down; the larger of the flat and the vertical time counts
-    in full, plus half of the smaller. No breaks are included.</p>
-    <p><b>Elevations</b> come from a lidar-based terrain model (Mapterhorn), the same one that shades
-    the map. Gain and loss ignore bumps under 5 m.</p>
-    <p><b>Uphill/downhill distance</b> counts the stretches that climb or drop at least 2 %.</p>
+    <dl>
+      ${term("Time", `Follows DIN 33466: 4 km/h on the flat, 300 m/h up, 500 m/h down; the larger of the flat
+      and the vertical time counts in full, plus half of the smaller. No breaks are included.`)}
+      ${term("Elevations", `Come from a lidar-based terrain model (Mapterhorn), the same one that shades
+      the map. Gain and loss ignore bumps under 5 m.`)}
+      ${term("Uphill/downhill distance", `Counts the stretches that climb or drop at least 2 %.`)}
+    </dl>
   </section>`;
 
 /** The (i) map control; it toggles the info panel. */
