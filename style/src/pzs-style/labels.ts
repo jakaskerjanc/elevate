@@ -19,6 +19,12 @@ const withEle = (nameFont: string[], eleFont: string[]): Expr =>
 
 const PEAK = { source: SOURCE, "source-layer": "mountain_peak" } as const;
 const POI = { source: SOURCE, "source-layer": "poi" } as const;
+/** poi subclass -> [pzs-res file, height] */
+const POI_ICONS: Record<string, [string, number]> = {
+  cave_entrance: ["cave", 10], parking: ["parking", 12], bus_stop: ["bus", 12], spring: ["spring", 8],
+  wayside_cross: ["cross", 11], wayside_shrine: ["cross", 11], restaurant: ["restaurant", 14], guest_house: ["restaurant", 14],
+  monument: ["monument", 13], castle: ["monument", 13], ruins: ["monument", 13],
+};
 const byElevation: Expr = ["-", 0, ["coalesce", ["get", "ele"], 0]];
 
 const rezi = (id: string, kinds: string[], layout: Layer["layout"], paint: Record<string, unknown>, minzoom?: number): Layer =>
@@ -73,6 +79,19 @@ export function pzsLabels(): Layer[] {
         "text-font": ["match", ["get", "class"], ["city", "town"], ["literal", f.sansBold], ["literal", f.sans]] as never,
         "text-size": ["match", ["get", "class"], "city", 20, "town", 17, "village", 15, "hamlet", 13, 12] as never,
         "text-max-width": 8,
+        "symbol-sort-key": ["coalesce", ["get", "rank"], 99],
+      },
+      paint: { "text-color": c.text, ...halo },
+    },
+    // ---- OSM point symbols (caves, parking, churches, crosses, springs, ...)
+    {
+      id: "pzs-style-poi", type: "symbol", ...POI, minzoom: 13,
+      filter: ["any", subclassIn(...Object.keys(POI_ICONS)), classIn("place_of_worship")],
+      layout: {
+        "icon-image": ["match", ["get", "subclass"], ...Object.entries(POI_ICONS).flatMap(([k, [file, h]]) => [k, P(file, h)]), P("church", 12)] as never,
+        "icon-allow-overlap": false, "icon-padding": 2,
+        "text-field": ["step", ["zoom"], "", 14, name] as never,
+        "text-font": f.sans, "text-size": 11, "text-anchor": "left", "text-offset": [0.9, 0], "text-max-width": 8, "text-optional": true,
         "symbol-sort-key": ["coalesce", ["get", "rank"], 99],
       },
       paint: { "text-color": c.text, ...halo },
