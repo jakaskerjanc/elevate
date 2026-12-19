@@ -20,25 +20,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
-
-interface View {
-  id: string;
-  name: string;
-  center: [number, number];
-}
-interface Views {
-  zooms: number[];
-  hideLayers?: string[];
-  viewport: { width: number; height: number };
-  views: View[];
-}
+import { loadViews, viewHideLayers, viewMode, viewZooms } from "./views.ts";
 
 const webDir = path.resolve(import.meta.dirname, "..");
 const dataDir = path.resolve(webDir, "../data");
 const oursDir = path.join(dataDir, "compare/ours");
 const diffDir = path.join(dataDir, "compare/diff");
 const refDir = path.join(dataDir, "ref");
-const config: Views = JSON.parse(readFileSync(path.join(import.meta.dirname, "views.json"), "utf8"));
+const config = loadViews();
 
 const args = process.argv.slice(2);
 const allLayers = args.includes("--all-layers");
@@ -77,29 +66,30 @@ page.on("response", (r) => r.status() >= 400 && problems.push(`HTTP ${r.status()
 page.on("requestfailed", (r) => problems.push(`request failed (${r.failure()?.errorText}): ${r.method()} ${r.url()} ${r.headers()["range"] ?? ""}`));
 
 try {
-  await page.goto(origin + "/");
-  await page.waitForFunction(() => window.elevateMap?.loaded(), null, { timeout: 30_000 });
-  // The references are bare map images: hide zoom buttons, scale bar, attribution and the
-  // route planner's panel and profile.
-  await page.addStyleTag({ content: ".maplibregl-control-container, .elevate-panel, .elevate-search, .elevate-profile { display: none !important; }" });
-  if (!allLayers) {
-    await page.evaluate((ids) => ids.forEach((id) => window.elevateMap!.setLayoutProperty(id, "visibility", "none")), config.hideLayers ?? []);
-  }
-  // Collect MapLibre errors ourselves (a listener also stops MapLibre logging them to the console).
-  // Tile load errors are warnings: MapLibre 6 workers occasionally hand a pmtiles:// URL to plain
-  // fetch() ("Failed to fetch"); the area still renders from neighbouring zooms.
-  await page.evaluate(() => {
-    const w = window as unknown as { elevateErrors: string[] };
-    w.elevateErrors = [];
-    window.elevateMap!.on("error", (ev) => {
-      const e = ev as unknown as { error?: Error; sourceId?: string; tile?: { tileID: { canonical: { z: number; x: number; y: number } } } };
-      const c = e.tile?.tileID.canonical;
-      w.elevateErrors.push(c ? `tile ${e.sourceId} ${c.z}/${c.x}/${c.y}: ${e.error?.message}` : `map: ${e.error?.message}`);
-    });
-  });
-
   for (const view of views) {
-    for (const zoom of config.zooms) {
+    // A fresh page per view: the base map is read from localStorage when the app starts.
+    await page.addInitScript((m) => localStorage.setItem("elevate:base-map", m), viewMode(view));
+    await page.goto(origin + "/");
+    await page.waitForFunction(() => window.elevateMap?.loaded(), null, { timeout: 30_000 });
+    // The references are bare map images: hide zoom buttons, scale bar, attribution and the
+    // route planner's panel and profile.
+    await page.addStyleTag({ content: ".maplibregl-control-container, .elevate-panel, .elevate-search, .elevate-profile { display: none !important; }" });
+    if (!allLayers) {
+      await page.evaluate((ids) => ids.forEach((id) => window.elevateMap!.setLayoutProperty(id, "visibility", "none")), viewHideLayers(view, config));
+    }
+    // Collect MapLibre errors ourselves (a listener also stops MapLibre logging them to the console).
+    // Tile load errors are warnings: MapLibre 6 workers occasionally hand a pmtiles:// URL to plain
+    // fetch() ("Failed to fetch"); the area still renders from neighbouring zooms.
+    await page.evaluate(() => {
+      const w = window as unknown as { elevateErrors: string[] };
+      w.elevateErrors = [];
+      window.elevateMap!.on("error", (ev) => {
+        const e = ev as unknown as { error?: Error; sourceId?: string; tile?: { tileID: { canonical: { z: number; x: number; y: number } } } };
+        const c = e.tile?.tileID.canonical;
+        w.elevateErrors.push(c ? `tile ${e.sourceId} ${c.z}/${c.x}/${c.y}: ${e.error?.message}` : `map: ${e.error?.message}`);
+      });
+    });
+    for (const zoom of viewZooms(view, config)) {
       await page.evaluate(
         ({ center, zoom }) =>
           new Promise<void>((resolve) => {
@@ -110,18 +100,18 @@ try {
         { center: view.center, zoom },
       );
       const file = path.join(oursDir, `${view.id}-z${zoom}.png`);
-      await page.screenshot({ path: file });
+      await page.screenshot({ path: file, timeout: 120_000 });
       console.log(`rendered ${path.relative(dataDir, file)}`);
     }
-  }
-  for (const e of await page.evaluate(() => (window as unknown as { elevateErrors: string[] }).elevateErrors)) {
-    (e.startsWith("tile ") ? warnings : problems).push(e);
+    for (const e of await page.evaluate(() => (window as unknown as { elevateErrors: string[] }).elevateErrors)) {
+      (e.startsWith("tile ") ? warnings : problems).push(e);
+    }
   }
 
   // Score each render against its reference, in the browser (canvas does the PNG decoding).
   const scorer = await browser.newPage();
   for (const v of views) {
-    for (const z of config.zooms) {
+    for (const z of viewZooms(v, config)) {
       const name = `${v.id}-z${z}.png`;
       if (!existsSync(path.join(refDir, name))) continue;
       const dataUrl = (dir: string) => "data:image/png;base64," + readFileSync(path.join(dir, name)).toString("base64");
@@ -138,7 +128,7 @@ try {
 // Side-by-side sheet.
 const fmt = (s: Score) => `pixel match ${(s.pixelMatch * 100).toFixed(1)} %<br>area ΔE ${s.areaDeltaE.toFixed(1)}`;
 const rows = views.flatMap((v) =>
-  config.zooms.map((z) => {
+  viewZooms(v, config).map((z) => {
     const name = `${v.id}-z${z}.png`;
     const score = scores[name];
     const ref = existsSync(path.join(refDir, name))

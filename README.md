@@ -16,7 +16,7 @@ make install    # npm ci in web/ and style/
 make tiles      # data/out/map.pmtiles from the Slovenia OSM extract
 make dem        # data/out/dem.pmtiles for hillshading, contours and elevations (~140 MB)
 make places     # web/public/places.json, the place search index (~1 min)
-make pzs        # optional: data/out/pzs.pmtiles from the OruxMaps files in data/pzs/ (see PZS map)
+make pzs        # optional, dev only: data/out/pzs.pmtiles from the OruxMaps files in data/pzs/ (the reference, see Hiking map)
 make dev        # glyphs, sprites, style.json, then http://localhost:5173
 ```
 
@@ -80,35 +80,24 @@ The (i) button opens a legend and a short explanation of the planner.
 
 Code is in `web/src/route/`; the place search is in `web/src/search/`.
 
-## PZS map
+## Hiking map (PZS style)
 
-The base map button also offers the **PZS map**: the hiking map of Planinska zveza Slovenije
-(*Karta Planinske zveze Slovenije*). In this mode our trails, symbols and labels are hidden, so
-you see the PZS map as printed with only the planned route, GPX track and closures on top. Our
-terrain, contours and water lie under the PZS tiles and show where they have none. Our trails
-and labels do not come back there, so between regions the map is bare terrain colour. Below
-zoom 11, where the archive has no tiles at all, our trails and labels show as usual.
-The option is hidden on a site built without the archive.
+The base map button also offers the **Hiking map**, our own vector style in the look of the
+hiking maps of Planinska zveza Slovenije (PZS). So far it covers the terrain: elevation-tinted
+ground, forest, scrub, rock and scree, water, shading from the north-west, and contours. It is a
+second layer set in the same `style.json` (`style/src/pzs-style/`, every layer tagged
+`metadata["elevate:style"] = "pzs"`); the base map switch shows it instead of the Elevate set. It
+is marked WIP until the trails and labels follow.
 
-The tiles are **not ours and not covered by this project's licence**: they are PZS's map, taken
-from OruxMaps exports (`.sqlitedb`) and shown with PZS credited in the map's attribution.
+It is drawn from our own data only. No PZS material is on the site or in the release.
 
-Adding a region:
+**Reference workflow (dev only).** The style is tuned against the PZS sheets, which are not ours
+and stay on the developer's machine:
 
-1. Put the OruxMaps `.sqlitedb` file in `data/pzs/` (any name; the folder is gitignored).
-2. `make pzs` merges every file there into `data/out/pzs.pmtiles` (Node, `pmtiles` and ImageMagick;
-   `web/scripts/pzs-mbtiles.ts`, `pzs-webp.ts`). Where regions overlap, the file that sorts last is
-   composited over the earlier one: each export clips its region to an outline, so its edge tiles
-   are mostly transparent.
-3. `make release` uploads the archive with the other tiles, and the Pages workflow picks it up.
-   A release without `pzs.pmtiles` only logs a warning.
-
-The exports hold 256 px PNG tiles for real zoom 11–15, so the map is overzoomed beyond zoom 15.
-`make pzs` re-encodes the tiles as WebP (lossy, quality 80, set with `PZS_WEBP_QUALITY=1..100`),
-which needs ImageMagick 7 (`magick`, built with WebP). On the five regions so far that took the
-tile data from 206 MB of PNG to 80 MB, 61 % smaller, with no visible change to trails and labels;
-lossless WebP would save only 8 %, since the PNGs are already palette images. That is about 16 MB
-a region, next to the 208 MB map and 136 MB DEM, under GitHub Pages' 1 GB limit.
+1. Put OruxMaps `.sqlitedb` exports in `data/pzs/` (gitignored) and run `make pzs`.
+2. `make ref-pzs` renders the five test sheets as `data/ref/pzs-*-z12..14.png`.
+3. `make compare` renders our style on the same views and scores it against them (block ΔE).
+4. `node scripts/fit-pzs-colors.ts` (in `web/`) fits terrain colours against elevation and land cover.
 
 ## Deploying
 
@@ -117,8 +106,7 @@ a region, next to the 208 MB map and 136 MB DEM, under GitHub Pages' 1 GB limit.
 named `site-data`:
 
 1. In Settings → Pages, set Source to "GitHub Actions".
-2. Run `make release` (needs `gh auth login`) to upload the `.pmtiles` files (map, DEM and, if
-   `data/pzs/` has files, the PZS map) and `web-assets.tar.gz` (style assets and the place index). Repeat after rebuilding tiles or
+2. Run `make release` (needs `gh auth login`) to upload the `.pmtiles` files (map, DEM) and `web-assets.tar.gz` (style assets and the place index). Repeat after rebuilding tiles or
    changing the style.
 3. Run the workflow. The site must stay under the 1 GB Pages limit.
 
@@ -134,7 +122,7 @@ The style is generated from `style/src/*.ts`; don't edit `web/public/style.json`
 | `palette.ts` | all colours and fonts |
 | `base.ts` | landcover, landuse |
 | `basemap.ts` | orthophoto base source and layer (GURS DOF025) |
-| `pzs.ts` | PZS map raster source and layer |
+| `pzs-style/` | the PZS-style layer set (terrain so far) |
 | `water.ts` | lakes, rivers, streams |
 | `transport.ts` | roads, tracks, paths, railways, aerialways |
 | `contours.ts`, `terrain.ts` | contours, cliffs, ridges |
@@ -143,7 +131,7 @@ The style is generated from `style/src/*.ts`; don't edit `web/public/style.json`
 | `labels.ts` | places, peaks, POIs, road, water and park names |
 
 The base map button (top right) switches between the vector terrain map, the GURS DOF025
-orthophoto (aerial imagery, CC BY 4.0) and, where the site has it, the PZS map (below). Orthophoto tiles come from the public GURS WMS in the
+orthophoto (aerial imagery, CC BY 4.0) and the PZS-style hiking map (below). Orthophoto tiles come from the public GURS WMS in the
 browser (`web/src/basemap.ts`), so the site stays static and needs no API key; the choice is
 saved in localStorage.
 
