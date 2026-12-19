@@ -288,17 +288,16 @@ describe("base map control with the hiking map", () => {
     expect([...card.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((i) => i.value)).toEqual(["terrain", "ortho", "pzs"]);
   });
 
-  it("the card offers Hiking map with the PZS note", () => {
+  it("the card names the three options", () => {
     const { card } = setup("terrain");
-    expect(card.textContent).toContain("Hiking map");
-    expect(card.textContent).toContain("In the style of PZS maps");
+    for (const text of ["Elevate", "Detailed paths", "Satellite", "Aerial imagery", "PZS style", "All-around map"]) expect(card.textContent).toContain(text);
+    expect(card.textContent).not.toContain("GURS");
   });
 
-  it("marks the hiking map as work in progress, and only that option", () => {
+  it("shows a map crop for each option and no work-in-progress badge", () => {
     const { card } = setup("terrain");
-    const badges = [...card.querySelectorAll<HTMLElement>(".elevate-basemap-wip")];
-    expect(badges.map((b) => b.textContent)).toEqual(["WIP"]);
-    expect(badges[0].closest("label")!.querySelector<HTMLInputElement>("input")!.value).toBe("pzs");
+    expect([...card.querySelectorAll<HTMLImageElement>("img.elevate-basemap-swatch")].map((i) => i.getAttribute("src"))).toEqual(["basemap/elevate.webp", "basemap/satellite.webp", "basemap/pzs.webp"]);
+    expect(card.textContent).not.toContain("WIP");
   });
 
   it("choosing the hiking map saves it and switches the live map", () => {

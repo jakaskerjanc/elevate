@@ -15,6 +15,7 @@ function pzs(layer: Layer): Layer {
   return { ...layer, layout: { ...layer.layout, visibility: "none" }, metadata: { ...(layer.metadata as object | undefined), [STYLE_KEY]: "pzs" } } as Layer;
 }
 
-export function pzsStyleLayers(): Layer[] {
-  return [...pzsTerrain(), ...pzsRoads(), ...pzsLabels()].map(pzs);
+/** `mask` is drawn between the map and its labels, so names near the border are not cut. */
+export function pzsStyleLayers(mask: Layer): Layer[] {
+  return [...pzsTerrain(), ...pzsRoads(), mask, ...pzsLabels()].map(pzs);
 }

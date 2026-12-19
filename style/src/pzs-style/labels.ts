@@ -46,9 +46,9 @@ function classOrKind(kinds: string[]): Expr {
 export function pzsLabels(): Layer[] {
   return [
     // ---- REZI names (lowest priority)
-    rezi("field", ["field"], { "text-font": f.sans, "text-size": step([10, 11], [13, 17], [14, 22]), "text-letter-spacing": 0.5 }, { "text-color": "#3a3a3a" }),
+    rezi("field", ["field"], { "text-font": f.sans, "text-size": step([10, 9], [13, 12], [14, 15], [15, 18]) }, { "text-color": "#3a3a3a" }),
     rezi("ridge", ["ridge"], { "text-font": f.serifItalic, "text-size": step([10, 12], [13, 19], [14, 25]), "text-letter-spacing": 0.5 }, { "text-color": "#3a3a3a" }),
-    rezi("water", ["stream", "spring", "waterfall", "mouth", "lake", "glacier", "sea"], { "text-font": f.sansItalic, "text-size": step([10, 10], [13, 13], [14, 16]), "symbol-placement": "point" }, { "text-color": c.waterText }),
+    rezi("water", ["stream", "spring", "waterfall", "mouth", "lake", "glacier", "sea"], { "text-font": f.sansBoldItalic, "text-size": step([10, 10], [13, 13], [14, 16]), "symbol-placement": "point" }, { "text-color": c.waterText }),
     rezi("valley-saddle", ["valley", "saddle"], { "text-font": f.serifItalic, "text-size": step([10, 11], [13, 15], [14, 19]), "text-letter-spacing": 0.15 }, { "text-color": c.text }),
     rezi("farmstead", ["farmstead", "building"], { "text-font": f.sans, "text-size": step([12, 10], [14, 14]) }, { "text-color": "#4a4a4a" }, 12),
     rezi("other", ["rock", "cave", "island", "cape", "church", "castle", "other"], { "text-font": f.sans, "text-size": step([12, 10], [14, 14]) }, { "text-color": "#3a3a3a" }, 12),
@@ -56,13 +56,13 @@ export function pzsLabels(): Layer[] {
     {
       id: "pzs-style-water-name", type: "symbol", source: SOURCE, "source-layer": "water_name",
       filter: ["all", hasName, ["!", classIn("river", "stream", "canal", "ditch", "drain")]],
-      layout: { "text-field": name, "text-font": f.sansItalic, "text-size": step([10, 11], [14, 15]), "text-max-width": 8 },
+      layout: { "text-field": name, "text-font": f.sansBoldItalic, "text-size": step([10, 11], [14, 15]), "text-max-width": 8 },
       paint: { "text-color": c.waterText, ...halo },
     },
     {
       id: "pzs-style-waterway-name", type: "symbol", source: SOURCE, "source-layer": "waterway", minzoom: 11,
       filter: ["all", hasName, classIn("river", "stream")],
-      layout: { "symbol-placement": "line", "symbol-spacing": 300, "text-field": name, "text-font": f.sansItalic, "text-size": step([11, 10], [14, 15]), "text-max-angle": 30 },
+      layout: { "symbol-placement": "line", "symbol-spacing": 300, "text-field": name, "text-font": f.sansBoldItalic, "text-size": step([11, 10], [14, 16]), "text-max-angle": 30 },
       paint: { "text-color": c.waterText, ...halo },
     },
     {
@@ -96,6 +96,25 @@ export function pzsLabels(): Layer[] {
       },
       paint: { "text-color": c.text, ...halo },
     },
+    // ---- natural and cultural attractions (green), alpine dwellings (black house)
+    {
+      id: "pzs-style-attraction", type: "symbol", ...POI, minzoom: 12,
+      filter: ["all", subclassIn("attraction"), hasName],
+      layout: {
+        "icon-image": P("attraction", 14), "icon-allow-overlap": false, "icon-padding": 2,
+        "text-field": name, "text-font": f.sansBold, "text-size": step([12, 10], [14, 13]), "text-anchor": "left", "text-offset": [1, 0], "text-max-width": 7, "text-optional": true,
+      },
+      paint: { "text-color": c.attractionText, ...halo },
+    },
+    {
+      id: "pzs-style-dwelling", type: "symbol", ...POI, minzoom: 12,
+      filter: ["all", subclassIn("chalet", "farm")],
+      layout: {
+        "icon-image": P("dwelling", 12), "icon-allow-overlap": false, "icon-padding": 2,
+        "text-field": ["step", ["zoom"], "", 13, name] as never, "text-font": f.sans, "text-size": step([13, 10], [14, 13]), "text-anchor": "left", "text-offset": [0.9, 0], "text-max-width": 8, "text-optional": true,
+      },
+      paint: { "text-color": c.text, ...halo },
+    },
     // ---- OSM huts and peaks (win collisions)
     {
       id: "pzs-style-hut", type: "symbol", ...POI, minzoom: 11,
@@ -103,23 +122,23 @@ export function pzsLabels(): Layer[] {
       layout: {
         "icon-image": P("hut", 14), "icon-allow-overlap": true,
         "text-field": ["format", name, { "text-font": ["literal", f.sansNarrowBold] }, ["case", ["has", "ele"], ["concat", "\n", ele], ""], {}] as never,
-        "text-font": f.sansNarrowBold, "text-size": step([11, 11], [13, 14], [14, 17]), "text-anchor": "left", "text-offset": [0.9, 0], "text-max-width": 9, "text-optional": true,
+        "text-font": f.sansNarrowBold, "text-size": step([11, 10], [13, 12], [14, 19]), "text-anchor": "left", "text-offset": [0.9, 0], "text-max-width": 9, "text-optional": true,
       },
       paint: { "text-color": c.hutText, ...halo },
     },
     {
       id: "pzs-style-saddle", type: "symbol", ...PEAK, minzoom: 12,
       filter: classIn("saddle"),
-      layout: { "text-field": withEle(f.serifItalic, f.serifItalic), "text-font": f.serifItalic, "text-size": step([12, 11], [14, 16]), "text-max-width": 9, "symbol-sort-key": byElevation },
+      layout: { "icon-image": P("saddle", 10), "icon-allow-overlap": true, "text-field": withEle(f.serifBoldItalic, f.serifBoldItalic), "text-font": f.serifBoldItalic, "text-size": step([12, 11], [14, 17]), "text-anchor": "top", "text-offset": [0, 0.6], "text-max-width": 9, "symbol-sort-key": byElevation },
       paint: { "text-color": c.text, ...halo },
     },
     {
       id: "pzs-style-peak", type: "symbol", ...PEAK, minzoom: 9,
       filter: classIn("peak", "volcano"),
       layout: {
-        "icon-image": P("peak", 12), "icon-allow-overlap": true,
+        "icon-image": ["case", hasName, P("peak", 12), P("spot", 6)] as never, "icon-allow-overlap": true,
         "text-field": ["step", ["zoom"], name, 11, withEle(f.serifBoldItalic, f.serifBoldItalic)] as never,
-        "text-font": f.serifBoldItalic, "text-size": step([9, 11], [12, 13], [13, 19], [14, 26]), "text-anchor": "top", "text-offset": [0, 0.5], "text-max-width": 9,
+        "text-font": f.serifBoldItalic, "text-size": step([9, 10], [12, 11], [13, 15], [14, 25]), "text-anchor": "top", "text-offset": [0, 0.5], "text-max-width": 9,
         "symbol-sort-key": byElevation,
       },
       paint: { "text-color": c.text, ...halo },

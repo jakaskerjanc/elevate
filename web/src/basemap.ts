@@ -195,18 +195,18 @@ export class BaseMapControl implements maplibregl.IControl {
     card.innerHTML = `
       <label class="elevate-basemap-option">
         <input type="radio" name="elevate-base-map" value="terrain">
-        <span class="elevate-basemap-swatch elevate-basemap-terrain" aria-hidden="true"></span>
-        <span><b>Terrain</b><small>Land cover and trails</small></span>
+        <img class="elevate-basemap-swatch" src="basemap/elevate.webp" width="56" height="42" alt="" aria-hidden="true">
+        <span><b>Elevate</b><small>Detailed paths</small></span>
       </label>
       <label class="elevate-basemap-option">
         <input type="radio" name="elevate-base-map" value="ortho">
-        <span class="elevate-basemap-swatch elevate-basemap-ortho" aria-hidden="true"></span>
-        <span><b>Orthophoto</b><small>Aerial imagery (GURS)</small></span>
+        <img class="elevate-basemap-swatch" src="basemap/satellite.webp" width="56" height="42" alt="" aria-hidden="true">
+        <span><b>Satellite</b><small>Aerial imagery</small></span>
       </label>
       <label class="elevate-basemap-option">
         <input type="radio" name="elevate-base-map" value="pzs">
-        <span class="elevate-basemap-swatch elevate-basemap-pzs" aria-hidden="true"></span>
-        <span><b>Hiking map <span class="elevate-basemap-wip">WIP</span></b><small>In the style of PZS maps</small></span>
+        <img class="elevate-basemap-swatch" src="basemap/pzs.webp" width="56" height="42" alt="" aria-hidden="true">
+        <span><b>PZS style</b><small>All-around map</small></span>
       </label>`;
     for (const input of card.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
       input.checked = input.value === this.mode;

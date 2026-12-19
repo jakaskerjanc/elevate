@@ -16,14 +16,15 @@ PZS_SRC     := $(sort $(wildcard data/pzs/*.sqlitedb))
 MAPTERHORN  ?= https://download.mapterhorn.com/planet.pmtiles
 
 PUBLIC  := web/public
-FONTS   := $(addprefix data/fonts/,LiberationSans-Regular.ttf LiberationSans-Bold.ttf LiberationSans-Italic.ttf LiberationSans-BoldItalic.ttf LiberationSerif-Italic.ttf LiberationSerif-BoldItalic.ttf)
+FONTS   := $(addprefix data/fonts/,LiberationSans-Regular.ttf LiberationSans-Bold.ttf LiberationSans-Italic.ttf LiberationSans-BoldItalic.ttf LiberationSerif-Italic.ttf LiberationSerif-BoldItalic.ttf CrimsonText-Regular.ttf CrimsonText-Italic.ttf CrimsonText-Bold.ttf CrimsonText-BoldItalic.ttf PTSans-Regular.ttf PTSans-Italic.ttf PTSans-Bold.ttf PTSans-BoldItalic.ttf PTSansNarrow-Bold.ttf)
 GLYPHS  := $(PUBLIC)/glyphs/.built
 SPRITE_SRC := data/sprite-src
 SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
+BORDER  := data/border/slovenia.geojson
 STYLE   := $(PUBLIC)/style.json
 PLACES  := $(PUBLIC)/places.json
 
-.PHONY: all pbf shp rezi tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release ref-pzs
+.PHONY: all pbf shp border rezi tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release ref-pzs
 
 all: tiles dem assets places
 
@@ -46,6 +47,12 @@ $(REZI_ZIP):
 	scripts/get-rezi.sh
 $(REZI): $(REZI_ZIP) $(PBF) web/scripts/build-rezi.ts web/scripts/rezi.ts
 	cd web && node scripts/build-rezi.ts ../data/rezi ../$(PBF) ../data/shp/rezi
+
+# Slovenia's state border from the extract, for the style's outside-the-country mask.
+border: $(BORDER)
+$(BORDER): $(PBF) web/scripts/build-border.ts web/scripts/osm-pbf.ts
+	mkdir -p $(dir $@)
+	cd web && node scripts/build-border.ts ../$(PBF) ../$@
 
 tiles: $(MAP)
 $(MAP): $(PBF) $(SHP) $(REZI) tiles/config.json tiles/process.lua
@@ -109,7 +116,7 @@ $(SPRITES) &: $(STYLE)
 	spreet --minify-index-file --retina $(SPRITE_SRC) $(PUBLIC)/sprites/sprite@2x
 
 style: $(STYLE)
-$(STYLE): style/build-style.ts data/rezi/DATE $(wildcard style/src/*.ts) $(wildcard style/src/pzs-style/*.ts) $(wildcard style/elevate-res/*.svg) $(wildcard style/pzs-res/*.svg)
+$(STYLE): style/build-style.ts $(BORDER) data/rezi/DATE $(wildcard style/src/*.ts) $(wildcard style/src/pzs-style/*.ts) $(wildcard style/elevate-res/*.svg) $(wildcard style/pzs-res/*.svg)
 	cd style && node build-style.ts ../$(STYLE) ../$(SPRITE_SRC)
 
 # ---- GitHub Pages data: the tiles, generated style assets and place index go on a GitHub Release, which

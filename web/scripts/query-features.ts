@@ -4,6 +4,7 @@
 //   node scripts/query-features.ts <lon> <lat> <zoom> <source-layer> [filter-json]
 //   node scripts/query-features.ts 14.42 46.38 13 rezi_name '["==",["get","kind"],"field"]'
 //
+// With AGG=<property> it prints a histogram of that property instead of the first five features.
 // Loads the app headless like compare.ts does. Env: CHROMIUM (default /usr/bin/chromium).
 import path from "node:path";
 import { chromium } from "playwright-core";
@@ -25,19 +26,22 @@ try {
   await page.goto(origin + "/");
   await page.waitForFunction(() => window.elevateMap?.loaded(), null, { timeout: 30_000 });
   const result = await page.evaluate(
-    ({ center, zoom, sourceLayer, filter }) =>
-      new Promise<{ count: number; first: unknown[] }>((resolve) => {
+    ({ center, zoom, sourceLayer, filter, agg }) =>
+      new Promise<{ count: number; first: unknown[]; counts: Record<string, number> }>((resolve) => {
         const map = window.elevateMap!;
         map.once("idle", () => {
           const features = map.querySourceFeatures("openmaptiles", { sourceLayer, ...(filter ? { filter } : {}) });
-          resolve({ count: features.length, first: features.slice(0, 5).map((f) => f.properties) });
+          const counts: Record<string, number> = {};
+          if (agg) for (const f of features) counts[String(f.properties?.[agg])] = (counts[String(f.properties?.[agg])] ?? 0) + 1;
+          resolve({ count: features.length, first: features.slice(0, 5).map((f) => f.properties), counts });
         });
         map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
       }),
-    { center: [Number(lon), Number(lat)] as [number, number], zoom: Number(zoom), sourceLayer, filter },
+    { center: [Number(lon), Number(lat)] as [number, number], zoom: Number(zoom), sourceLayer, filter, agg: process.env.AGG ?? "" },
   );
   console.log(`${result.count} features in ${sourceLayer}`);
-  for (const p of result.first) console.log(JSON.stringify(p));
+  if (process.env.AGG) console.log(JSON.stringify(Object.entries(result.counts).sort((a, b) => b[1] - a[1])));
+  else for (const p of result.first) console.log(JSON.stringify(p));
 } finally {
   await browser.close();
   await server.close();
