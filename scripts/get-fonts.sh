@@ -28,6 +28,7 @@ pzs_fonts=(
   "ptsans/PT_Sans-Web-Regular.ttf PTSans-Regular.ttf"
   "ptsans/PT_Sans-Web-Italic.ttf PTSans-Italic.ttf"
   "ptsans/PT_Sans-Web-Bold.ttf PTSans-Bold.ttf"
+  "ptsans/PT_Sans-Web-BoldItalic.ttf PTSans-BoldItalic.ttf"
   "ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf PTSansNarrow-Bold.ttf"
 )
 for entry in "${pzs_fonts[@]}"; do

@@ -20,9 +20,7 @@ export function pzsTerrain(): Layer[] {
       source: "dem",
       paint: { "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...c.relief.flat()] as never },
     } as Layer,
-    { id: "pzs-style-farmland", type: "fill", ...LANDCOVER, filter: classIn("farmland"), paint: { "fill-color": c.farmland } },
-    { id: "pzs-style-residential", type: "fill", ...LANDUSE, filter: classIn("residential", "suburb", "quarter", "neighbourhood"), paint: { "fill-color": c.residential } },
-    { id: "pzs-style-wood", type: "fill", ...LANDCOVER, filter: classIn("wood"), paint: { "fill-color": c.wood } },
+    { id: "pzs-style-grass", type: "fill", ...LANDCOVER, filter: classIn("grass"), paint: { "fill-color": c.grass } },
     { id: "pzs-style-scrub", type: "fill", ...LANDCOVER, filter: subclassIn("scrub", "shrubbery"), paint: { "fill-color": c.scrubTint } },
     {
       id: "pzs-style-scrub-pattern",
@@ -30,8 +28,11 @@ export function pzsTerrain(): Layer[] {
       ...LANDCOVER,
       minzoom: 11,
       filter: subclassIn("scrub", "shrubbery"),
-      paint: { "fill-pattern": P("dwarf-pine", 24) },
+      paint: { "fill-pattern": P("dwarf-pine", 44) },
     },
+    { id: "pzs-style-farmland", type: "fill", ...LANDCOVER, filter: classIn("farmland"), paint: { "fill-color": c.farmland } },
+    { id: "pzs-style-residential", type: "fill", ...LANDUSE, filter: classIn("residential", "suburb", "quarter", "neighbourhood"), paint: { "fill-color": c.residential } },
+    { id: "pzs-style-wood", type: "fill", ...LANDCOVER, filter: classIn("wood"), paint: { "fill-color": c.wood } },
     { id: "pzs-style-glacier", type: "fill", ...LANDCOVER, filter: classIn("ice"), paint: { "fill-color": c.glacier } },
     {
       id: "pzs-style-rock",
@@ -39,6 +40,14 @@ export function pzsTerrain(): Layer[] {
       ...LANDCOVER,
       filter: ["all", classIn("rock"), subclassIn(...ROCK_SUB)],
       paint: { "fill-color": c.rock },
+    },
+    {
+      id: "pzs-style-rock-hatch",
+      type: "fill",
+      ...LANDCOVER,
+      minzoom: 12,
+      filter: ["all", classIn("rock"), subclassIn(...ROCK_SUB)],
+      paint: { "fill-pattern": P("rock-hatch", 22), "fill-opacity": 0.85 },
     },
     {
       id: "pzs-style-scree",
@@ -52,21 +61,24 @@ export function pzsTerrain(): Layer[] {
       type: "fill",
       ...LANDCOVER,
       filter: ["all", classIn("rock"), ["!", subclassIn(...ROCK_SUB)]],
-      paint: { "fill-pattern": P("scree-dots", 16) },
+      paint: { "fill-pattern": P("scree-dots", 14) },
     },
     { id: "pzs-style-water", type: "fill", source: SOURCE, "source-layer": "water", paint: { "fill-color": c.water } },
-    {
-      id: "pzs-style-waterway",
-      type: "line",
-      source: SOURCE,
-      "source-layer": "waterway",
-      filter: ["!=", ["get", "brunnel"], "tunnel"],
-      layout: { "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": c.waterLine,
-        "line-width": ["interpolate", ["linear"], ["zoom"], ...pzsWidths.water.flatMap(([z, river, stream]) => [z, ["match", ["get", "class"], "river", river, stream]])] as Expr,
-      },
-    },
+    ...([["perennial", ["!=", ["get", "intermittent"], 1], undefined], ["intermittent", ["==", ["get", "intermittent"], 1], [4, 2.5]]] as [string, Expr, number[] | undefined][]).map(
+      ([name, filt, dash]): Layer => ({
+        id: name === "perennial" ? "pzs-style-waterway" : `pzs-style-waterway-${name}`,
+        type: "line",
+        source: SOURCE,
+        "source-layer": "waterway",
+        filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], filt],
+        layout: { "line-cap": dash ? "butt" : "round", "line-join": "round" },
+        paint: {
+          "line-color": c.waterLine,
+          ...(dash ? { "line-dasharray": dash } : {}),
+          "line-width": ["interpolate", ["linear"], ["zoom"], ...pzsWidths.water.flatMap(([z, river, stream]) => [z, ["match", ["get", "class"], "river", river, stream]])] as Expr,
+        },
+      }),
+    ),
     {
       id: "pzs-style-hillshade",
       type: "hillshade",
@@ -78,9 +90,16 @@ export function pzsTerrain(): Layer[] {
         "hillshade-shadow-color": c.hillshadeShadow,
         "hillshade-highlight-color": c.hillshadeHighlight,
         "hillshade-accent-color": c.hillshadeShadow,
-        "hillshade-exaggeration": zoomLinear([[6, 0.4], [11, 0.32], [15, 0.26]]),
+        "hillshade-exaggeration": zoomLinear([[6, 0.45], [11, 0.4], [14, 0.4], [15, 0.36]]),
       },
     },
+    {
+      // lifts the dark shading of the high ground towards the sheets' white-blue
+      id: "pzs-style-relief-high",
+      type: "color-relief",
+      source: "dem",
+      paint: { "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...c.reliefHigh.flat()] as never },
+    } as Layer,
     {
       id: "pzs-style-contour",
       type: "line",
@@ -89,7 +108,7 @@ export function pzsTerrain(): Layer[] {
       minzoom: 11,
       filter: ["!=", ["%", ["get", "ele"], 100], 0],
       layout: { "line-join": "round" },
-      paint: { "line-color": c.contour, "line-width": stops(pzsWidths.contour) },
+      paint: { "line-color": c.contour, "line-opacity": 0.38, "line-width": stops(pzsWidths.contour) },
     },
     {
       id: "pzs-style-contour-index",
@@ -99,7 +118,7 @@ export function pzsTerrain(): Layer[] {
       minzoom: 9,
       filter: ["==", ["%", ["get", "ele"], 100], 0],
       layout: { "line-join": "round" },
-      paint: { "line-color": c.contourIndex, "line-width": stops(pzsWidths.contourIndex) },
+      paint: { "line-color": c.contourIndex, "line-opacity": 0.6, "line-width": stops(pzsWidths.contourIndex) },
     },
     {
       id: "pzs-style-contour-label",

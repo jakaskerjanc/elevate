@@ -14,6 +14,10 @@ const trailKinds: Expr = ["any", ["all", classIn("path"), ["!", subclassIn("step
 const easy: Expr = ["<=", sac, 2];
 const demanding: Expr = ["all", [">=", sac, 3], ["<=", sac, 4]];
 const extreme: Expr = [">=", sac, 5];
+// Only graded forest roads (tracktype 1-3) are printed as white roads; the many skid trails and
+// ungraded tracks of OSM are drawn as unmarked paths (black dashes), as on the sheets.
+const goodTrack: Expr = ["all", classIn("track"), ["in", ["get", "tracktype"], ["literal", ["grade1", "grade2", "grade3"]]]];
+const roughTrack: Expr = ["all", classIn("track"), ["!", ["in", ["get", "tracktype"], ["literal", ["grade1", "grade2", "grade3"]]]]];
 const roadClasses = ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"];
 const mainRoads = classIn("motorway", "trunk", "primary", "secondary");
 
@@ -26,8 +30,9 @@ const markedLayers = ([ ["easy", easy, SOLID], ["demanding", demanding, DASH], [
     id: `pzs-style-trail-marked-casing-${name}`,
     type: "line", ...T, minzoom: 11,
     filter: ["all", trailKinds, marked, notTunnel, grade],
-    layout: { "line-cap": dash ? "butt" : "round", "line-join": "round" },
-    paint: { "line-color": c.markedCasing, "line-width": ramp(w.marked, 1), ...(dash ? { "line-dasharray": dash } : {}) },
+    layout: { "line-cap": "butt", "line-join": "round" },
+    // the sheets print a thin black dashed path line under the red one, showing along its lower edge
+    paint: { "line-color": c.markedCasing, "line-width": ramp(w.marked, 3), "line-offset": ramp(w.marked, 4), "line-dasharray": [4, 2] },
   },
   {
     id: `pzs-style-trail-marked-${name}`,
@@ -49,10 +54,10 @@ export function pzsRoads(): Layer[] {
     { id: "pzs-style-road", type: "line", ...T, minzoom: 10, filter: ["all", classIn(...roadClasses), notTunnel, ["!", mainRoads]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.road, "line-width": ramp(w.road, 2) } },
     { id: "pzs-style-road-main", type: "line", ...T, minzoom: 8, filter: ["all", mainRoads, notTunnel], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.roadMain, "line-width": ramp(w.road, 2) } },
     // Tracks (forest and farm roads): thin white lines with a grey casing, unless marked (then red below).
-    { id: "pzs-style-track-casing", type: "line", ...T, minzoom: 12, filter: ["all", classIn("track"), unmarked, notTunnel], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.roadCasing, "line-width": ramp(w.track, 1) } },
-    { id: "pzs-style-track", type: "line", ...T, minzoom: 12, filter: ["all", classIn("track"), unmarked, notTunnel], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.road, "line-width": ramp(w.track, 2) } },
+    { id: "pzs-style-track-casing", type: "line", ...T, minzoom: 12, filter: ["all", goodTrack, unmarked, notTunnel], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.roadCasing, "line-width": ramp(w.track, 1) } },
+    { id: "pzs-style-track", type: "line", ...T, minzoom: 12, filter: ["all", goodTrack, unmarked, notTunnel], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.road, "line-width": ramp(w.track, 2) } },
     // Unmarked paths: thin black dashes.
-    { id: "pzs-style-path", type: "line", ...T, minzoom: 13, filter: ["all", classIn("path"), ["!", subclassIn("steps", "cycleway", "pedestrian", "via_ferrata")], unmarked, notTunnel], layout: { "line-join": "round" }, paint: { "line-color": c.unmarked, "line-width": ramp(w.unmarked, 1), "line-dasharray": [3, 2.2] } },
+    { id: "pzs-style-path", type: "line", ...T, minzoom: 12, filter: ["all", ["any", ["all", classIn("path"), ["!", subclassIn("steps", "cycleway", "pedestrian", "via_ferrata")]], roughTrack], unmarked, notTunnel], layout: { "line-join": "round" }, paint: { "line-color": c.unmarked, "line-width": ramp(w.unmarked, 1), "line-dasharray": [5, 2.6] } },
     ...markedLayers,
     // Via ferratas: dark red, short dashes.
     { id: "pzs-style-ferrata", type: "line", ...T, minzoom: 12, filter: ["any", subclassIn("via_ferrata"), ["==", ["get", "via_ferrata"], true]], layout: { "line-join": "round" }, paint: { "line-color": c.ferrata, "line-width": ramp(w.marked, 2), "line-dasharray": [1.2, 1.2] } },
