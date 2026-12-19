@@ -30,7 +30,12 @@ Run one judge per PZS view (`pzs-triglav`, `pzs-stol`, `pzs-storzic`, `pzs-ksa`,
 
 ## Labels and names
 
-(added in Task 10)
+13. Peak names serif with italic elevation?
+14. Hut names red with elevation?
+15. Field and ridge names letter-spaced?
+16. Water names blue italic?
+17. Label density similar to the reference?
+18. Labels overlapping each other or trails badly?
 
 ## Judge log
 

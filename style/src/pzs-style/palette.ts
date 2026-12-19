@@ -41,10 +41,19 @@ export const pzsColors = {
   rail: "#303030",
   lift: "#303030",
   ferrata: "#b01a14",
+  // labels
+  text: "#1a1a1a",
+  hutText: "#e2231a",
+  waterText: "#2e86c1",
+  parkText: "#5f8a5f",
+  halo: "rgba(255,255,255,0.75)",
 } as const;
 
 export const pzsFonts = {
+  serif: ["LiberationSerif-Regular"],
+  serifBold: ["LiberationSerif-Bold"],
   serifItalic: ["LiberationSerif-Italic"],
+  serifBoldItalic: ["LiberationSerif-BoldItalic"],
   sans: ["LiberationSans-Regular"],
   sansBold: ["LiberationSans-Bold"],
 } satisfies Record<string, string[]>;

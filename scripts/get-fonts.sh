@@ -7,7 +7,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$root/data/fonts"
 cd "$root/data/fonts"
 version=2.1.5
-want=(LiberationSans-Regular LiberationSans-Bold LiberationSans-Italic LiberationSans-BoldItalic LiberationSerif-Italic LiberationSerif-BoldItalic)
+want=(LiberationSans-Regular LiberationSans-Bold LiberationSans-Italic LiberationSans-BoldItalic LiberationSerif-Regular LiberationSerif-Bold LiberationSerif-Italic LiberationSerif-BoldItalic)
 missing=0
 for f in "${want[@]}"; do [ -f "$f.ttf" ] || missing=1; done
 if [ "$missing" = 1 ]; then
