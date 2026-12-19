@@ -9,6 +9,8 @@ PBF  := data/$(REGION).osm.pbf
 SHP  := data/shp/coastline/water_polygons.shp
 MAP  := data/out/map.pmtiles
 DEM         := data/out/dem.pmtiles
+PZS         := data/out/pzs.pmtiles
+PZS_SRC     := $(sort $(wildcard data/pzs/*.sqlitedb))
 MAPTERHORN  ?= https://download.mapterhorn.com/planet.pmtiles
 
 PUBLIC  := web/public
@@ -19,7 +21,7 @@ SPRITES := $(PUBLIC)/sprites/sprite.json $(PUBLIC)/sprites/sprite@2x.json
 STYLE   := $(PUBLIC)/style.json
 PLACES  := $(PUBLIC)/places.json
 
-.PHONY: all pbf shp tiles dem places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release
+.PHONY: all pbf shp tiles dem pzs places show install web-install style-install assets glyphs sprites style dev test check-route compare bench ref-server ref clean-tiles release
 
 all: tiles dem assets places
 
@@ -54,6 +56,15 @@ dem: $(DEM)
 $(DEM):
 	mkdir -p data/out
 	pmtiles extract $(MAPTERHORN) $@ --bbox=$(BBOX) --maxzoom=12
+
+# PZS hiking map: OruxMaps .sqlitedb exports in data/pzs/ (several regions, later files win on
+# overlap) merged into one raster archive, real zoom 11-15 (web/scripts/pzs-mbtiles.ts).
+# Plain Node plus pmtiles; the map is Planinska zveza Slovenije's, not covered by our licence.
+pzs: $(PZS)
+$(PZS): $(PZS_SRC) web/scripts/build-pzs.ts web/scripts/pzs-mbtiles.ts
+	@test -n "$(PZS_SRC)" || { echo "put OruxMaps .sqlitedb files in data/pzs/" >&2; exit 1; }
+	mkdir -p data/out
+	cd web && node scripts/build-pzs.ts ../$@ $(addprefix ../,$(PZS_SRC))
 
 # Place search index: named peaks, passes, huts, settlements, lakes, ... with kind, elevation and
 # importance, read from the same extract as the tiles (~1 min, ~0.4 MB gzipped). Plain Node, no
