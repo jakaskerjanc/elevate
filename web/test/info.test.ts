@@ -4,7 +4,14 @@ import type * as maplibregl from "maplibre-gl";
 import { BaseMapControl } from "../src/basemap.ts";
 import { InfoControl } from "../src/info.ts";
 
-const fakeMap = { getStyle: () => ({ layers: [] }), setLayoutProperty: () => {} } as unknown as maplibregl.Map;
+const fakeMap = {
+  getStyle: () => ({ layers: [] }),
+  setLayoutProperty: () => {},
+  getZoom: () => 10,
+  getSource: () => undefined,
+  on: () => {},
+  off: () => {},
+} as unknown as maplibregl.Map;
 
 function setup() {
   const info = new InfoControl();

@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { rmSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { oruxToMbtiles } from "./pzs-mbtiles.ts";
+import { magickComposeOver, oruxToMbtiles } from "./pzs-mbtiles.ts";
 import { magickWebpEncoder, parseWebpQuality, reencodeMbtilesToWebp } from "./pzs-webp.ts";
 
 const [out, ...inputs] = process.argv.slice(2);
@@ -18,7 +18,7 @@ const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 const mbtiles = `${out}.mbtiles`;
 try {
   const quality = parseWebpQuality(process.env.PZS_WEBP_QUALITY);
-  const info = oruxToMbtiles(inputs, mbtiles);
+  const info = oruxToMbtiles(inputs, mbtiles, { compose: magickComposeOver });
   console.log(`merged ${info.tiles} tiles from ${inputs.length} file(s); re-encoding as WebP, quality ${quality}...`);
   const webp = await reencodeMbtilesToWebp(mbtiles, { encode: magickWebpEncoder(quality), concurrency: availableParallelism() });
   // convert refuses to overwrite and writes a clustered archive, like `pmtiles cluster` does for the map.

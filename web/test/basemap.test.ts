@@ -49,11 +49,34 @@ const visibility = (layer: Layer) => (layer.layout as { visibility?: string } | 
 /** Minimal map surface for the control: keeps real layer layout state, like MapLibre does. */
 class TestMap {
   readonly layers: Layer[];
+  zoom = 13;
+  private readonly handlers = new Map<string, Set<() => void>>();
   constructor(layers: Layer[]) {
     this.layers = layers;
   }
   getStyle() {
     return { layers: this.layers };
+  }
+  getZoom() {
+    return this.zoom;
+  }
+  /** The PZS source is unknown (as before the style has loaded it) until this is set. */
+  pzsMinzoom: number | undefined = 11;
+  getSource(id: string) {
+    return id === "pzs" && this.pzsMinzoom !== undefined ? { minzoom: this.pzsMinzoom } : undefined;
+  }
+  on(type: string, handler: () => void) {
+    this.handlers.set(type, (this.handlers.get(type) ?? new Set()).add(handler));
+  }
+  off(type: string, handler: () => void) {
+    this.handlers.get(type)?.delete(handler);
+  }
+  listeners(type: string) {
+    return this.handlers.get(type)?.size ?? 0;
+  }
+  setZoom(zoom: number) {
+    this.zoom = zoom;
+    for (const handler of [...(this.handlers.get("zoomend") ?? [])]) handler();
   }
   setLayoutProperty(id: string, property: string, value: unknown) {
     const layer = this.layers.find((l) => l.id === id);
@@ -357,5 +380,64 @@ describe("dropPzs", () => {
     dropPzs(style);
     expect(Object.keys(style.sources)).toEqual(["gurs-dof025"]);
     expect(style.layers.map((l) => l.id)).toEqual(["orthophoto", "landcover-wood"]);
+  });
+});
+
+describe("PZS map below its minzoom", () => {
+  const layers = () => [orthoLayer(), pzsLayer(), baseLayer("landcover-wood"), pzsHideLayer("path-good"), pzsHideLayer("place-town")];
+
+  it("keeps our trails and labels visible below the archive's minzoom and hides them from it", () => {
+    const low = layers();
+    const lowMap = new TestMap(low);
+    lowMap.zoom = 9;
+    setBaseMode(lowMap as unknown as maplibregl.Map, "pzs");
+    expect(low.map(visibility)).toEqual(["none", "visible", "visible", "visible", "visible"]);
+
+    const at = layers();
+    const atMap = new TestMap(at);
+    atMap.zoom = 11;
+    setBaseMode(atMap as unknown as maplibregl.Map, "pzs");
+    expect(at.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+  });
+
+  it("follows the zoom while the PZS map is chosen, and only then", () => {
+    const ls = layers();
+    const map = new TestMap(ls);
+    const control = new BaseMapControl("pzs", true);
+    document.body.append(control.onAdd(map as unknown as maplibregl.Map));
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+    map.setZoom(9);
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "visible", "visible"]);
+    map.setZoom(12);
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+
+    document.querySelector<HTMLInputElement>('input[value="terrain"]')!.click();
+    expect(ls.map(visibility)).toEqual(["none", "none", "visible", "visible", "visible"]);
+    map.setZoom(5);
+    map.setZoom(14);
+    expect(ls.map(visibility)).toEqual(["none", "none", "visible", "visible", "visible"]);
+  });
+
+  it("still follows the zoom when the mode was applied before the PZS source had loaded", () => {
+    const ls = layers();
+    const map = new TestMap(ls);
+    map.zoom = 9;
+    map.pzsMinzoom = undefined; // the control is added before the style's sources have loaded
+    const control = new BaseMapControl("pzs", true);
+    control.onAdd(map as unknown as maplibregl.Map);
+    map.pzsMinzoom = 11; // then the source loads and the app applies the saved mode itself, as main.ts does
+    setBaseMode(map as unknown as maplibregl.Map, "pzs");
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "visible", "visible"]);
+    map.setZoom(12);
+    expect(ls.map(visibility)).toEqual(["none", "visible", "visible", "none", "none"]);
+  });
+
+  it("stops listening to the map when the control is removed", () => {
+    const map = new TestMap(layers());
+    const control = new BaseMapControl("pzs", true);
+    control.onAdd(map as unknown as maplibregl.Map);
+    expect(map.listeners("zoomend")).toBe(1);
+    control.onRemove();
+    expect(map.listeners("zoomend")).toBe(0);
   });
 });

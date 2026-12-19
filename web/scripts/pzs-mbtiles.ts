@@ -3,7 +3,10 @@
 //
 // Orux layout: tiles(x, y, z, s, image) with the stored z = 17 - realZoom, y already counted from
 // the top like XYZ tiles (MBTiles counts rows from the bottom), and s always 0 in the files seen.
-import { renameSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export const ORUX_ZOOM_BASE = 17;
@@ -29,6 +32,25 @@ const tileToLat = (y: number, zoom: number): number => {
   return (180 / Math.PI) * Math.atan(Math.sinh(n));
 };
 
+/** Puts a later tile over an earlier one at the same position: how overlapping regions merge. */
+export type TileCompositor = (under: Uint8Array, over: Uint8Array) => Uint8Array;
+
+/**
+ * Composites with ImageMagick 7 (`magick`). Each export clips its region to an outline, so the
+ * tiles along its edge are mostly transparent: replacing the neighbour's tile with one would
+ * leave a hole where the neighbour has the map.
+ */
+export const magickComposeOver: TileCompositor = (under, over) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "pzs-compose-"));
+  try {
+    writeFileSync(path.join(dir, "under.png"), under);
+    writeFileSync(path.join(dir, "over.png"), over);
+    return execFileSync("magick", ["under.png", "over.png", "-compose", "over", "-composite", "png:-"], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
 function openOrux(file: string): DatabaseSync {
   let db: DatabaseSync | undefined;
   try {
@@ -45,10 +67,11 @@ function openOrux(file: string): DatabaseSync {
 }
 
 /**
- * Writes `out` (overwritten) from the given OruxMaps files. Inputs are applied in order, so on
- * overlapping tiles the later file wins. Nothing is left at `out` if an input is rejected.
+ * Writes `out` (overwritten) from the given OruxMaps files. Inputs are applied in order. A tile
+ * at a position an earlier file already has goes over it with `options.compose`, or replaces it
+ * when none is given. Nothing is left at `out` if an input is rejected.
  */
-export function oruxToMbtiles(inputs: string[], out: string): PzsInfo {
+export function oruxToMbtiles(inputs: string[], out: string, options: { compose?: TileCompositor } = {}): PzsInfo {
   const part = `${out}.part`;
   rmSync(part, { force: true });
   const db = new DatabaseSync(part);
@@ -61,6 +84,7 @@ export function oruxToMbtiles(inputs: string[], out: string): PzsInfo {
       CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row);
       BEGIN;`);
     const insert = db.prepare("INSERT OR REPLACE INTO tiles VALUES (?, ?, ?, ?)");
+    const existing = db.prepare("SELECT tile_data d FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?");
     for (const file of inputs) {
       const src = openOrux(file);
       try {
@@ -70,7 +94,9 @@ export function oruxToMbtiles(inputs: string[], out: string): PzsInfo {
         for (const t of src.prepare("SELECT x, y, z, image FROM tiles WHERE s = 0").iterate() as Iterable<{ x: number; y: number; z: number; image: Uint8Array }>) {
           const zoom = ORUX_ZOOM_BASE - t.z;
           if (zoom < 0) throw new Error(`${file}: tile with stored zoom ${t.z} is above the Orux base ${ORUX_ZOOM_BASE}`);
-          insert.run(zoom, t.x, tmsRow(zoom, t.y), t.image);
+          const row = tmsRow(zoom, t.y);
+          const under = options.compose ? (existing.get(zoom, t.x, row) as { d: Uint8Array } | undefined) : undefined;
+          insert.run(zoom, t.x, row, under ? options.compose!(under.d, t.image) : t.image);
         }
       } finally {
         src.close();

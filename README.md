@@ -86,7 +86,8 @@ The base map button also offers the **PZS map**: the hiking map of Planinska zve
 (*Karta Planinske zveze Slovenije*). In this mode our trails, symbols and labels are hidden, so
 you see the PZS map as printed with only the planned route, GPX track and closures on top. Our
 terrain, contours and water lie under the PZS tiles and show where they have none. Our trails
-and labels do not come back there, so between regions the map is bare terrain colour.
+and labels do not come back there, so between regions the map is bare terrain colour. Below
+zoom 11, where the archive has no tiles at all, our trails and labels show as usual.
 The option is hidden on a site built without the archive.
 
 The tiles are **not ours and not covered by this project's licence**: they are PZS's map, taken
@@ -96,7 +97,9 @@ Adding a region:
 
 1. Put the OruxMaps `.sqlitedb` file in `data/pzs/` (any name; the folder is gitignored).
 2. `make pzs` merges every file there into `data/out/pzs.pmtiles` (Node, `pmtiles` and ImageMagick;
-   `web/scripts/pzs-mbtiles.ts`, `pzs-webp.ts`). Where regions overlap, the file that sorts last wins.
+   `web/scripts/pzs-mbtiles.ts`, `pzs-webp.ts`). Where regions overlap, the file that sorts last is
+   composited over the earlier one: each export clips its region to an outline, so its edge tiles
+   are mostly transparent.
 3. `make release` uploads the archive with the other tiles, and the Pages workflow picks it up.
    A release without `pzs.pmtiles` only logs a warning.
 

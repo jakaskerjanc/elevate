@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { oruxToMbtiles, tmsRow } from "../scripts/pzs-mbtiles.ts";
+import { execFileSync } from "node:child_process";
+import { magickComposeOver, oruxToMbtiles, tmsRow } from "../scripts/pzs-mbtiles.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -74,6 +75,22 @@ describe("oruxToMbtiles", () => {
     expect(Buffer.from(rows[0].data).toString()).toBe("second");
   });
 
+  it("composites an overlapping tile over the earlier one when given a compositor", () => {
+    const out = path.join(dir, "out.mbtiles");
+    const compose = (under: Uint8Array, over: Uint8Array) => Buffer.from(`${Buffer.from(under)}+${Buffer.from(over)}`);
+    oruxToMbtiles(
+      [
+        oruxFile("a.sqlitedb", [[17689, 11597, 2, 0, "A"], [17690, 11597, 2, 0, "only-a"]]),
+        oruxFile("b.sqlitedb", [[17689, 11597, 2, 0, "B"]]),
+        oruxFile("c.sqlitedb", [[17689, 11597, 2, 0, "C"]]),
+      ],
+      out,
+      { compose },
+    );
+    const rows = read<{ x: number; data: Uint8Array }>(out, "SELECT tile_column x, tile_data data FROM tiles ORDER BY x");
+    expect(rows.map((r) => Buffer.from(r.data).toString())).toEqual(["A+B+C", "only-a"]);
+  });
+
   it("skips tiles with s other than 0 and counts them", () => {
     const out = path.join(dir, "out.mbtiles");
     const info = oruxToMbtiles([oruxFile("a.sqlitedb", [[17689, 11597, 2, 0], [17690, 11597, 2, 1]])], out);
@@ -104,5 +121,26 @@ describe("oruxToMbtiles", () => {
       out,
     );
     expect(mixed.attribution).toBe("Map A · Map B");
+  });
+});
+
+const hasMagick = (() => {
+  try {
+    execFileSync("magick", ["-version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+describe("magickComposeOver", () => {
+  it.skipIf(!hasMagick)("keeps the earlier tile where the later one is transparent", () => {
+    const under = execFileSync("magick", ["-size", "8x8", "xc:red", "png:-"]);
+    // Left half transparent, right half blue.
+    const over = execFileSync("magick", ["-size", "8x8", "xc:none", "-fill", "blue", "-draw", "rectangle 4,0 7,7", "png:-"]);
+    const merged = Buffer.from(magickComposeOver(under, over));
+    const pixel = (x: number) => execFileSync("magick", ["png:-", "-format", `%[pixel:p{${x},4}]`, "info:"], { input: merged }).toString();
+    expect(pixel(1)).toMatch(/^(red|srgba?\(255,0,0)/);
+    expect(pixel(6)).toMatch(/^(blue|srgba?\(0,0,255)/);
   });
 });

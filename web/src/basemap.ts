@@ -101,12 +101,14 @@ const hasMeta = (layer: Layer, key: string): boolean => (layer.metadata as Recor
  *   labels) hide in pzs mode, leaving the PZS map's own trails and labels, and show otherwise.
  * The PZS layer sits above the contours, water, buildings and the other terrain drawing in the
  * style, so inside the area it covers those are simply painted over, and outside it they remain.
+ * `pzsCovers` is whether the PZS tiles are on screen: in pzs mode, but not below the archive's
+ * minzoom, where it has no tiles and hiding our trails and labels would leave the map empty.
  * The route, GPX track and closures are the app's own layers and are never touched here.
  */
-function modeVisibility(layer: Layer, mode: BaseMode): "visible" | "none" | undefined {
+function modeVisibility(layer: Layer, mode: BaseMode, pzsCovers = mode === "pzs"): "visible" | "none" | undefined {
   if (layer.id === ORTHO_LAYER_ID) return mode === "ortho" ? "visible" : "none";
   if (layer.id === PZS_LAYER_ID) return mode === "pzs" ? "visible" : "none";
-  if (mode === "pzs" && hasMeta(layer, PZS_HIDE)) return "none";
+  if (pzsCovers && hasMeta(layer, PZS_HIDE)) return "none";
   if (hasMeta(layer, TERRAIN_BASE)) return mode === "ortho" ? "none" : "visible";
   if (hasMeta(layer, PZS_HIDE)) return "visible";
   return undefined;
@@ -128,12 +130,19 @@ export function setBaseModeOnStyle(style: StyleSpecification, mode: BaseMode): S
   return style;
 }
 
+/** Whether the PZS tiles are on screen: pzs mode at or above the archive's minzoom. */
+function pzsCovers(map: maplibregl.Map, mode: BaseMode): boolean {
+  const minzoom = (map.getSource(PZS_SOURCE_ID) as { minzoom?: number } | undefined)?.minzoom ?? 0;
+  return mode === "pzs" && map.getZoom() >= minzoom;
+}
+
 /** Switches the base of a live map. */
 export function setBaseMode(map: maplibregl.Map, mode: BaseMode): void {
   const style = map.getStyle();
   if (!style) return;
+  const covers = pzsCovers(map, mode);
   for (const layer of style.layers) {
-    const visibility = modeVisibility(layer as Layer, mode);
+    const visibility = modeVisibility(layer as Layer, mode, covers);
     if (visibility) map.setLayoutProperty(layer.id, "visibility", visibility);
   }
 }
@@ -199,6 +208,11 @@ export class BaseMapControl implements maplibregl.IControl {
     if (e.key === "Escape" && this.isOpen()) this.toggle(false);
   };
   private stopCardListener?: () => void;
+  // Our trails and labels come back below the PZS archive's minzoom and go again above it.
+  // MapLibre ignores a layout property that does not change, so reapplying on every zoom is cheap.
+  private onZoom = () => {
+    if (this.map && this.mode === "pzs") setBaseMode(this.map, this.mode);
+  };
   private onOutside = (e: PointerEvent) => {
     if (this.isOpen() && !this.card!.contains(e.target as Node) && !this.container!.contains(e.target as Node)) this.toggle(false);
   };
@@ -255,7 +269,7 @@ export class BaseMapControl implements maplibregl.IControl {
         if (!input.checked) return;
         this.mode = input.value === "ortho" || input.value === "pzs" ? input.value : "terrain";
         saveBaseMode(this.mode);
-        if (this.map) setBaseMode(this.map, this.mode);
+        this.apply();
       });
     }
     for (const ev of ["mousedown", "dblclick", "wheel", "contextmenu"]) card.addEventListener(ev, (e) => e.stopPropagation());
@@ -265,11 +279,17 @@ export class BaseMapControl implements maplibregl.IControl {
     this.stopCardListener = closeOnOtherCard(this, () => this.toggle(false));
     document.addEventListener("pointerdown", this.onOutside);
 
-    if (this.map) setBaseMode(this.map, this.mode);
+    map.on("zoomend", this.onZoom);
+    this.apply();
     return this.container;
   }
 
+  private apply(): void {
+    if (this.map) setBaseMode(this.map, this.mode);
+  }
+
   onRemove(): void {
+    this.map?.off("zoomend", this.onZoom);
     this.container?.remove();
     this.card?.remove();
     document.removeEventListener("keydown", this.onKey);

@@ -57,8 +57,8 @@ $(DEM):
 	mkdir -p data/out
 	pmtiles extract $(MAPTERHORN) $@ --bbox=$(BBOX) --maxzoom=12
 
-# PZS hiking map: OruxMaps .sqlitedb exports in data/pzs/ (several regions, later files win on
-# overlap) merged into one raster archive of WebP tiles, real zoom 11-15 (web/scripts/pzs-mbtiles.ts,
+# PZS hiking map: OruxMaps .sqlitedb exports in data/pzs/ (several regions, later files go over earlier on
+# overlap, composited) merged into one raster archive of WebP tiles, real zoom 11-15 (web/scripts/pzs-mbtiles.ts,
 # pzs-webp.ts). Needs Node, pmtiles and ImageMagick 7 (magick, with WebP); PZS_WEBP_QUALITY sets the
 # quality (default 80). The map is Planinska zveza Slovenije's, not covered by our licence.
 pzs: $(PZS)
