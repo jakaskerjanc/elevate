@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type * as maplibregl from "maplibre-gl";
 import type { StyleSpecification } from "maplibre-gl";
-import { BaseMapControl, loadBaseMode, orthoTileUrl, saveBaseMode, setBaseMode, setBaseModeOnStyle } from "../src/basemap.ts";
+import { BaseMapControl, loadBaseMode, orthoTileUrl, overlayBeforeId, saveBaseMode, setBaseMode, setBaseModeOnStyle } from "../src/basemap.ts";
 
 type Layer = StyleSpecification["layers"][number];
 
@@ -331,5 +331,21 @@ describe("base map control with the hiking map", () => {
     const { layers, card } = setup("pzs");
     expect(card.querySelector<HTMLInputElement>('input[value="pzs"]')!.checked).toBe(true);
     expect(visibility(layers[1])).toBe("visible");
+  });
+});
+
+describe("where the app's own layers go", () => {
+  const symbol = (id: string): Layer => ({ id, type: "symbol", source: "openmaptiles", "source-layer": "place" });
+  const anchor: Layer = { id: "overlays", type: "background", layout: { visibility: "none" } };
+  const mapWith = (layers: Layer[]) => ({ getStyle: () => ({ layers }) }) as unknown as maplibregl.Map;
+
+  it("goes below the style's overlays anchor, not a hidden label of the other set further down", () => {
+    // As in style.json: a PZS label sits among its map layers, before the Elevate set.
+    const map = mapWith([baseLayer("land"), symbol("pzs-style-contour-label"), overlayLayer("road"), anchor, symbol("place-label")]);
+    expect(overlayBeforeId(map)).toBe("overlays");
+  });
+
+  it("falls back to the first symbol layer in a style without the anchor", () => {
+    expect(overlayBeforeId(mapWith([baseLayer("land"), symbol("place-label"), symbol("peak")]))).toBe("place-label");
   });
 });

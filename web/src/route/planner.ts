@@ -21,6 +21,7 @@ import {
 import { straightRouter, type Leg, type Router } from "./router.ts";
 import { ascentDescent, formatDistance, hikingTime, slopeDistances } from "./stats.ts";
 import { wayKind, type WayKind } from "./waytype.ts";
+import { overlayBeforeId } from "../basemap.ts";
 
 export interface RouteSummary {
   /** The whole route, [lng, lat, ele?]. */
@@ -518,8 +519,8 @@ export class Planner extends EventTarget {
     const map = this.map;
     map.addSource(SOURCE, { type: "geojson", data: EMPTY });
     map.addSource(GUIDE, { type: "geojson", data: EMPTY });
-    // Above roads and hiking routes, below every label (the first symbol layer).
-    const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    // Above roads and hiking routes, below every label.
+    const before = overlayBeforeId(map);
     addLineLayers(map, SOURCE, before);
     addLineLayers(map, GUIDE, before);
     // Wide invisible line for hover and click-to-insert.

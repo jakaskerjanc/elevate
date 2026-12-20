@@ -7,7 +7,7 @@ import path from "node:path";
 import { validateStyleMin, type StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { base, specialAreas } from "./src/base.ts";
 import { BORDER_SOURCE, borderMask, borderSource } from "./src/border.ts";
-import { ORTHO_SOURCE, ortho, orthoSource } from "./src/basemap.ts";
+import { ORTHO_SOURCE, OVERLAYS_ANCHOR, ortho, orthoSource } from "./src/basemap.ts";
 import { PZS_PREFIX, STYLE_KEY, pzsStyleLayers } from "./src/pzs-style/index.ts";
 import { boundaries } from "./src/boundaries.ts";
 import { buildings } from "./src/buildings.ts";
@@ -73,15 +73,21 @@ const style: StyleSpecification = {
 };
 
 // Two layer sets share the style: Elevate's, and our PZS-style one (hidden until the app switches
-// to it). The tag tells web/src/basemap.ts which set a layer belongs to.
-const elevateRest = [...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, borderMask("border-mask"), ...terrainSymbols, ...contourLabels, ...labels];
-for (const layer of [...base, ...elevateRest]) layer.metadata = { ...(layer.metadata as object | undefined), [STYLE_KEY]: "elevate" };
-const pzsLayers = pzsStyleLayers(borderMask("pzs-style-border-mask"));
-for (const layer of pzsLayers) {
+// to it). The tag tells web/src/basemap.ts which set a layer belongs to. Both sets' map layers come
+// first, then the overlays anchor, then both sets' labels: the app puts its own layers (route, GPX
+// track, closures) just below the anchor, so in every base mode they sit above the roads, ground
+// and orthophoto and below the labels.
+const elevateMap = [...hillshade, ...contours, ...water, ...terrainLines, ...specialAreas, ...boundaries, ...buildings, ...transport, borderMask("border-mask")];
+const elevateLabels = [...terrainSymbols, ...contourLabels, ...labels];
+for (const layer of [...base, ...elevateMap, ...elevateLabels]) layer.metadata = { ...(layer.metadata as object | undefined), [STYLE_KEY]: "elevate" };
+const pzs = pzsStyleLayers(borderMask("pzs-style-border-mask"));
+for (const layer of [...pzs.map, ...pzs.labels]) {
   if ((layer.metadata as Record<string, unknown> | undefined)?.[STYLE_KEY] !== "pzs") throw new Error(`${layer.id}: PZS layers must carry metadata ${STYLE_KEY} = "pzs"`);
   if (layer.layout?.visibility !== "none") throw new Error(`${layer.id}: PZS layers must start with visibility: none`);
 }
-style.layers = [...base, ...ortho, ...pzsLayers, ...elevateRest];
+// Draws nothing (always hidden) and belongs to no set, so the base map switch never touches it.
+const overlaysAnchor = { id: OVERLAYS_ANCHOR, type: "background", layout: { visibility: "none" } } as const;
+style.layers = [...base, ...ortho, ...pzs.map, ...elevateMap, overlaysAnchor, ...pzs.labels, ...elevateLabels];
 
 for (const layer of style.layers) {
   if (layer.id.startsWith(PZS_PREFIX) && (layer.metadata as Record<string, unknown> | undefined)?.[STYLE_KEY] !== "pzs") throw new Error(`${layer.id}: layers named ${PZS_PREFIX}* must be tagged pzs`);

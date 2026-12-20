@@ -23,6 +23,19 @@ const ORTHO_LAYER_ID = "orthophoto";
 const TERRAIN_BASE = "elevate:terrain-base";
 const STYLE_KEY = "elevate:style";
 const ORTHO_PROTOCOL = "gurs-ortho";
+// The style's overlays anchor (style/src/basemap.ts): below it every base set's map, above it
+// every set's labels.
+const OVERLAYS_ANCHOR = "overlays";
+
+/**
+ * The layer the app's own layers (route, GPX track, closures) go before: the style's overlays
+ * anchor, so they sit above the roads, ground and orthophoto and below the labels in every base
+ * mode. A style without the anchor falls back to its first symbol layer.
+ */
+export function overlayBeforeId(map: maplibregl.Map): string | undefined {
+  const layers = map.getStyle().layers;
+  return layers.find((l) => l.id === OVERLAYS_ANCHOR)?.id ?? layers.find((l) => l.type === "symbol")?.id;
+}
 
 // GURS DOF025 WMS (EPSG:3857). Tile requests go through the "gurs-ortho" protocol below, which
 // has a timeout and a retry: the public WMS occasionally accepts a connection and never replies,
