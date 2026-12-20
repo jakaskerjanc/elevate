@@ -58,6 +58,15 @@ const map = new maplibregl.Map({
   // swallow those clicks.
   boxZoom: false,
 });
+// MapLibre rotates and tilts the view on Ctrl+drag. Swallow those presses before its handlers see
+// them (capture phase, canvas only, so markers stay draggable); a Ctrl+click still reaches the map.
+map.getCanvasContainer().addEventListener(
+  "mousedown",
+  (e) => {
+    if (e.button === 0 && e.ctrlKey && e.target === map.getCanvas()) e.stopPropagation();
+  },
+  true,
+);
 map.addControl(new maplibregl.NavigationControl());
 map.addControl(new InfoControl());
 map.addControl(new BaseMapControl(loadBaseMode()));
