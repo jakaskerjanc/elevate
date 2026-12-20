@@ -8,6 +8,11 @@ import type { Layer } from "./util.ts";
 
 export const ORTHO_SOURCE = "gurs-dof025";
 export const ORTHO_LAYER = "orthophoto";
+/**
+ * A hidden layer between both sets' map layers and their labels. The app (web/src/basemap.ts)
+ * adds the route, GPX track and closures just below it.
+ */
+export const OVERLAYS_ANCHOR = "overlays";
 
 const BOUNDS: [number, number, number, number] = [13.3548806, 45.4080822, 16.6117523, 46.8855607];
 

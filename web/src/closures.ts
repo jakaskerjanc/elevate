@@ -5,6 +5,7 @@ import type * as maplibregl from "maplibre-gl";
 import type { FeatureCollection, LineString, MultiLineString } from "geojson";
 import { announceCardOpen, closeOnOtherCard } from "./cards.ts";
 import { icon } from "./route/icons.ts";
+import { overlayBeforeId } from "./basemap.ts";
 
 export const CLOSURES_STORAGE_KEY = "elevate:closures";
 export const CLOSURES_SOURCE_ID = "elevate-closures";
@@ -339,7 +340,7 @@ export class TrailClosures implements maplibregl.IControl {
     this.map = map;
     map.addSource(CLOSURES_SOURCE_ID, { type: "geojson", data: emptyCollection() });
     // Above trails and route-independent overlays, below labels (as the route layers do).
-    const before = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+    const before = overlayBeforeId(map);
     const visibility = this.enabled ? "visible" : "none";
     const lineLayout = { "line-join": "round", "line-cap": "round", visibility } as const;
     const lineWidth = ["interpolate", ["linear"], ["zoom"], 7, 1.6, 12, 3, 15, 4.5, 18, 6] as maplibregl.ExpressionSpecification;

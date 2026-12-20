@@ -15,7 +15,11 @@ function pzs(layer: Layer): Layer {
   return { ...layer, layout: { ...layer.layout, visibility: "none" }, metadata: { ...(layer.metadata as object | undefined), [STYLE_KEY]: "pzs" } } as Layer;
 }
 
-/** `mask` is drawn between the map and its labels, so names near the border are not cut. */
-export function pzsStyleLayers(mask: Layer): Layer[] {
-  return [...pzsTerrain(), ...pzsRoads(), mask, ...pzsLabels()].map(pzs);
+/**
+ * The set in two parts: the map (terrain, roads and `mask`, drawn between the map and its labels
+ * so names near the border are not cut) and the labels. build-style.ts puts the app's overlays
+ * (route, GPX, closures) between them.
+ */
+export function pzsStyleLayers(mask: Layer): { map: Layer[]; labels: Layer[] } {
+  return { map: [...pzsTerrain(), ...pzsRoads(), mask].map(pzs), labels: pzsLabels().map(pzs) };
 }

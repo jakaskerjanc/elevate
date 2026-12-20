@@ -18,6 +18,7 @@ import elevateProfile from "./elevate.brf?raw";
 import { brouterRouter, BROUTER_URL, limitConcurrency, routingWarning, withFallback } from "./router.ts";
 import { ascentDescent, formatDistance, formatDuration, hikingTime, slopeDistances } from "./stats.ts";
 import { WAY_KINDS, type WayKind } from "./waytype.ts";
+import { overlayBeforeId } from "../basemap.ts";
 
 const STORAGE_KEY = "elevate:route";
 /** The key from before the rename; read once so a saved route survives it. */
@@ -166,7 +167,7 @@ class ImportedTrack extends EventTarget {
     this.map = map;
     this.dem = dem;
     map.addSource("elevate-import", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    const before = overlayBeforeId(map);
     map.addLayer({
       id: "elevate-import",
       type: "line",
