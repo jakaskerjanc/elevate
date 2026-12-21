@@ -310,7 +310,7 @@ railwayClasses  = { rail="rail", narrow_gauge="rail", preserved="rail", funicula
 aerowayBuildings= Set { "terminal", "gate", "tower" }
 -- landuse "class" values : based on OMT v3.15 https://github.com/openmaptiles/openmaptiles/blob/master/layers/landuse/mapping.yaml
 landuseKeys     = Set { "railway", "cemetery", "military", "quarry", "residential", "commercial", "industrial", "garages", "retail", -- from landuse tag
-                        "bus_station", "school", "university", "kindergarten", "college", "library", "hospital", "grave_yard", -- from amenity tag
+                        "bus_station", "school", "university", "kindergarten", "college", "library", "hospital", "grave_yard", "parking", -- from amenity tag (elevate: parking)
                         "stadium", "pitch", "playground", "track", --from leisure tag
                         "theme_park", "zoo", --from tourism tag
                         "suburb", "quarter", "neighbourhood", --from place tag
@@ -328,7 +328,7 @@ landcoverKeys   = { wood="wood", forest="wood",
 
 -- POI key/value pairs: based on https://github.com/openmaptiles/openmaptiles/blob/master/layers/poi/mapping.yaml
 poiTags         = { aerialway = Set { "station" },
-					amenity = Set { "arts_centre", "atm", "bank", "bar", "bbq", "bicycle_parking", "bicycle_rental", "biergarten", "bus_station", "cafe", "charging_station", "cinema", "clinic", "college", "community_centre", "courthouse", "dentist", "doctors", "drinking_water", "fast_food", "ferry_terminal", "fire_station", "food_court", "fuel", "grave_yard", "hospital", "ice_cream", "kindergarten", "library", "marketplace", "motorcycle_parking", "nightclub", "nursing_home", "parking", "pharmacy", "place_of_worship", "police", "parcel_locker", "post_box", "post_office", "prison", "pub", "public_building", "recycling", "restaurant", "school", "shelter", "swimming_pool", "taxi", "telephone", "theatre", "toilets", "townhall", "university", "veterinary", "waste_basket" },
+					amenity = Set { "arts_centre", "atm", "bank", "bar", "bbq", "bicycle_parking", "bicycle_rental", "biergarten", "bus_station", "cafe", "charging_station", "cinema", "clinic", "college", "community_centre", "courthouse", "dentist", "doctors", "drinking_water", "fast_food", "ferry_terminal", "fire_station", "food_court", "fuel", "grave_yard", "hospital", "ice_cream", "kindergarten", "library", "marketplace", "motorcycle_parking", "nightclub", "nursing_home", "parking", "parking_entrance", "pharmacy", "place_of_worship", "police", "parcel_locker", "post_box", "post_office", "prison", "pub", "public_building", "recycling", "restaurant", "school", "shelter", "swimming_pool", "taxi", "telephone", "theatre", "toilets", "townhall", "university", "veterinary", "waste_basket" },
 					barrier = Set { "bollard", "border_control", "cycle_barrier", "gate", "lift_gate", "sally_port", "stile", "toll_booth" },
 					building = Set { "dormitory" },
 					highway = Set { "bus_stop" },
@@ -871,6 +871,10 @@ function way_function()
 			if l=="residential" then
 				if MercatorArea()>ZRES6SQ then SetMinZoomByArea()
 				else MinZoom(8) end
+			elseif l=="parking" then
+				-- elevate: parking lots are drawn from Z14 (MapLibre 13); access picks the hatch
+				MinZoom(13)
+				SetParkingAccess()
 			else MinZoom(11) end
 			write_name = true
 		end
@@ -927,7 +931,32 @@ function WritePOI(class,subclass,rank)
 	Attribute("class", class)
 	Attribute("subclass", subclass)
 	SetEleAttributes()  -- elevate: huts and other POIs show their elevation
+	if class=="parking" or class=="parking_entrance" then SetParkingAttributes() end
 	-- elevate: no layer, indoor or level (unused by the style)
+end
+
+-- elevate: parking access, reduced to what the style tells apart. Only the restricted values are
+-- written ("private", "no", "destination"); permit, yes, permissive, public and no tag all draw as
+-- an ordinary public lot, as in Elevate.
+parkingAccess = { private="private", no="no", forestry="no", discouraged="no", agricultural="no",
+                  delivery="no", destination="destination", customers="destination" }
+function SetParkingAccess()
+	local access = parkingAccess[Find("access")]
+	if access then Attribute("access", access) end
+end
+
+-- elevate: the attributes the parking symbols depend on. "parking" is the form: "lot" (surface,
+-- underground, multi-storey or unset: 16 px symbol), "street" (street_side, lane: 10 px) or "other"
+-- (rooftop, carports, garage_boxes, layby, ...: Elevate draws no symbol); fee=yes picks the pay variant.
+-- Entrances (amenity=parking_entrance) are only drawn for underground and multi-storey parkings.
+parkingForms = { surface="lot", underground="lot", ["multi-storey"]="lot", street_side="street", lane="street" }
+function SetParkingAttributes()
+	local form = Find("parking")
+	local kind = parkingForms[form == "" and "surface" or form] or "other"
+	if Find("amenity") == "parking_entrance" and form ~= "underground" and form ~= "multi-storey" then kind = "other" end
+	Attribute("parking", kind)
+	SetParkingAccess()
+	if Find("fee") == "yes" then Attribute("fee", "yes") end
 end
 
 -- Write a protected area's name to the 'park' layer (from a way, a multipolygon or a boundary relation)

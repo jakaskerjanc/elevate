@@ -160,6 +160,13 @@ export const base: Layer[] = [
   fill("landuse-pitch", LANDUSE, classIn("pitch", "playground", "stadium", "track"), c.pitch, zooms(14)),
   outline("landuse-pitch-outline", LANDUSE, classIn("pitch", "playground", "stadium", "track"), c.pitchLine, 0.2, zooms(14)),
 
+  // Parking lots: pale yellow, hatched when access is restricted (private, no, destination).
+  fill("landuse-parking", LANDUSE, classIn("parking"), c.parking, zooms(14)),
+  ...(["private", "no", "destination"] as const).map((access) =>
+    pattern(`landuse-parking-${access}`, LANDUSE, ["all", classIn("parking"), ["==", ["get", "access"], access]], `p_access-${access}`, { 14: 8 }, zooms(14)),
+  ),
+  outline("landuse-parking-outline", LANDUSE, classIn("parking"), c.parkingLine, 0.2, zooms(14)),
+
   // Ski pistes (Elevate "pistes"): downhill pistes are wide translucent bands, or areas when
   // mapped as closed ways; nordic and sled pistes are thin dashed lines.
   fill("piste-downhill-area", PISTE, ["all", classIn("downhill"), polygon], "#5598F5FF", zooms(14)),

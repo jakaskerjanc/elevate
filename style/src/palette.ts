@@ -88,6 +88,7 @@ export const palette = {
   hutText: "#DD0000",
   shelterText: "#0092DA",
   poiText: "#666666",
+  parkingText: "#20A0A0",
   roadText: "#000000",
   motorwayText: "#215E8F",
 } as const;
