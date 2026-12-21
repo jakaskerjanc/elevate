@@ -204,6 +204,34 @@ interface PoiKind {
   ele?: boolean;
 }
 
+// Parking (Elevate "car"): a lot (16 px) or street-side/lane parking (10 px), each as public, pay
+// (fee=yes) or private (restricted access: private, no, destination), plus entrances to underground
+// and multi-storey parkings. Elevate draws no symbol for other forms (rooftop, carports, ...).
+// Public and pay parking have priority 55, private parking the default 0 (so it is listed last).
+const parkingRestricted: Expr = ["in", ["coalesce", ["get", "access"], ""], ["literal", ["private", "no", "destination"]]];
+const parkingFee: Expr = ["==", ["coalesce", ["get", "fee"], ""], "yes"];
+function parkingKinds(form: "lot" | "street", height: number, Z: number, restricted: boolean): Record<string, PoiKind> {
+  const kinds: Record<string, PoiKind> = {};
+  for (const [cls, suffix] of [["parking", ""], ...(form === "lot" ? [["parking_entrance", "_entrance"]] : [])]) {
+    const here: Expr = ["all", classIn(cls), ["==", ["get", "parking"], form]];
+    const kind = (variant: string, filter: Expr): PoiKind => ({
+      filter: ["all", here, filter],
+      icon: `s_parking${variant}${suffix}`,
+      height,
+      Z,
+      captionZ: 17,
+      color: c.parkingText,
+      ele: true,
+    });
+    if (restricted) kinds[`${cls}_${form}_private`] = kind("_private", parkingRestricted);
+    else {
+      kinds[`${cls}_${form}_fee`] = kind("_fee", ["all", ["!", parkingRestricted], parkingFee]);
+      kinds[`${cls}_${form}`] = kind("", ["all", ["!", parkingRestricted], ["!", parkingFee]]);
+    }
+  }
+  return kinds;
+}
+
 const sub = (...v: string[]) => subclassIn(...v);
 const poiKinds: Record<string, PoiKind> = {
   alpine_hut: { filter: sub("alpine_hut"), icon: "s_alpine_hut", height: 16, Z: 14, captionZ: 14, color: c.hutText, ele: true },
@@ -229,10 +257,14 @@ const poiKinds: Record<string, PoiKind> = {
   picnic: { filter: sub("picnic_site"), icon: "s_picnic_site", height: 16, Z: 15, captionZ: 17, color: c.poiText },
   cafe: { filter: sub("cafe"), icon: "s_cafe", height: 16, Z: 15, captionZ: 16, color: "#734A08" },
   toilets: { filter: classIn("toilets"), icon: "s_toilets", height: 16, Z: 15 },
+  ...parkingKinds("lot", 16, 15, false),
+  ...parkingKinds("street", 10, 16, false),
   wayside_shrine: { filter: sub("wayside_shrine"), icon: "s_wayside_shrine", height: 16, Z: 16 },
   information: { filter: ["all", classIn("information"), sub("board", "map")], icon: "s_info_board", height: 16, Z: 16 },
   guidepost: { filter: ["all", classIn("information"), sub("guidepost")], icon: "s_guidepost", height: 16, Z: 16 },
   wayside_cross: { filter: sub("wayside_cross"), icon: "s_wayside_cross", height: 16, Z: 17 },
+  ...parkingKinds("lot", 16, 15, true),
+  ...parkingKinds("street", 10, 16, true),
 };
 
 const POI = { source: SOURCE, "source-layer": "poi" } as const;
